@@ -1,0 +1,169 @@
+# Tizen Notifier pour Home Assistant
+
+Intégration personnalisée Home Assistant pour **tizen-notifier** : elle pilote l'application
+`TizNotify1.notifier` des TV Samsung Tizen (surimpressions, tableaux de bord, vidéo) depuis l'interface
+Home Assistant, sans package YAML.
+
+Elle remplace le package `ha/tizen_notifier.yaml` du projet `tizen-notifier` par :
+
+- une configuration par TV dans l'interface (adresse, jeton, ports, URL de Home Assistant) ;
+- des entités par TV (en ligne, messages actifs, dernière action, boutons d'action) ;
+- des services avec réponse et ciblage par appareil ou entité ;
+- la prise en charge des callbacks de la TV (boutons, Retour, délai, fermeture).
+
+L'application sur la TV n'est pas modifiée : l'intégration appelle son API HTTP (port 9123) et l'API de la
+TV (port 8001). Prérequis côté TV : l'application installée avec son jeton, et l'adresse de Home Assistant
+dans `ALLOW` (déjà nécessaires pour le package YAML).
+
+## Installation
+
+### HACS (dépôt personnalisé)
+
+1. Publiez ce dossier dans un dépôt Git (GitHub ou Gitea), ou poussez-le tel quel.
+2. Dans HACS : **Intégrations** → menu ⋮ → **Dépôts personnalisés** → ajoutez l'URL du dépôt, catégorie
+   **Integration**.
+3. Installez **Tizen Notifier**, puis redémarrez Home Assistant.
+
+### Manuelle
+
+Copiez `custom_components/tizen_notifier/` dans `/config/custom_components/tizen_notifier/` de Home
+Assistant, puis redémarrez.
+
+## Configuration
+
+**Paramètres** → **Appareils et services** → **Ajouter une intégration** → **Tizen Notifier**.
+
+| Champ | Défaut | Rôle |
+|---|---|---|
+| Adresse IP ou nom de la TV | — | IP de la TV (doit être sur `ALLOW` dans l'autre sens : c'est la TV qui est appelée) |
+| Port du notifier | 9123 | Port HTTP de l'application |
+| Jeton de la TV | — | Contenu de `TOKEN_FILE` (`secrets/token-<tv>` du projet) |
+| Port de l'API TV | 8001 | Pour redémarrer l'app et lire l'état d'alimentation |
+| URL de Home Assistant vue par la TV | `get_url()` | Ex. `http://192.168.0.20:8123`. Sert aux images de caméras, aux chemins `/local` et aux callbacks. Doit être dans `ALLOW` |
+| Intervalle (s) | 15 | Fréquence d'interrogation de `/info` |
+
+La configuration est validée à l'enregistrement : `GET /info` avec le jeton doit répondre 200.
+Les options se modifient ensuite via **Configurer** sur l'intégration (l'entrée est rechargée).
+
+Ajoutez une entrée par TV. Chaque TV est un appareil distinct.
+
+## Entités créées (par TV)
+
+| Entité | Type | Rôle |
+|---|---|---|
+| `binary_sensor.<tv>_notifier_online` | Connectivité | L'app répond sur `/health` ; attributs : version, build, alimentation TV, erreur |
+| `sensor.<tv>_active_messages` | Capteur | Nombre de messages affichés ; attributs : ids actifs, `allow`, capacités, sessions de tableaux de bord, uptime… |
+| `event.<tv>_last_action` | Événement | Dernier callback reçu : `button`, `back`, `timeout`, `dismissed` (attributs : id, action, data) |
+| `button.<tv>_run_self_test` | Bouton | `POST /selftest` |
+| `button.<tv>_close_all_messages` | Bouton | `POST /dismiss {all:true}` |
+| `button.<tv>_restart_app` | Bouton | Relance l'app via `:8001` (TV allumée seulement) |
+| `button.<tv>_refresh` | Bouton | Rafraîchit l'état |
+
+Un événement Home Assistant `tizen_notifier_callback` est aussi émis à chaque callback
+(`{entry_id, id, action, data}`), utilisable dans les automatisations.
+
+## Services
+
+Tous les services acceptent une **cible** (appareil ou entité de l'intégration), ou `tv` (nom de la TV ou
+IP), ou `entry_id`. Sans cible, si une seule TV est configurée, elle est utilisée. Tous renvoient la
+réponse JSON de la TV (`response_variable`).
+
+| Service | Rôle |
+|---|---|
+| `tizen_notifier.notify` | Affiche un message (carte prête à l'emploi ou `payload` complet) |
+| `tizen_notifier.dismiss` | Ferme un message (`id`) ou tous (`all: true`) |
+| `tizen_notifier.update` | Modifie des nœuds nommés d'un message affiché (`id`, `nodes`, `duration`) |
+| `tizen_notifier.dashboard_start` | Démarre un tableau de bord (`dashboard`, `view`, `options`) |
+| `tizen_notifier.dashboard_stop` | Arrête une session (`id`, `all`) |
+| `tizen_notifier.selftest` | Teste les fonctions supportées par la TV |
+| `tizen_notifier.restart` | Relance l'application (TV allumée) |
+| `tizen_notifier.set_allow` | Remplace la liste `allow` de la TV |
+| `tizen_notifier.get_log` | Renvoie les dernières lignes de journal (`lines`) |
+| `tizen_notifier.play` | Lit une vidéo via le relais (`src`, `start`, `volume`, `w`, `h`…) |
+
+Champs principaux de `notify` : `title`, `message`, `image` (`camera.*`, `/local/...` ou URL autorisée),
+`refresh_ms`, `duration`, `anchor`, `sound` + `volume` (0–1, élevé au cube avant envoi), `buttons`
+(libellés ou `{id, label}`), `webhook_id`, `event` (callback vers le webhook intégré), `id`, `markup`,
+`timeout`, `data`, `ensure` (démarre l'app si besoin, ne rallume jamais la TV, défaut vrai), `payload`
+(requête `/notify` complète, prioritaire). Le comportement reprend exactement `script.tizen_notify` du
+package YAML.
+
+### Exemples
+
+Message simple avec caméra et boutons, avec réponse :
+
+```yaml
+action: tizen_notifier.notify
+target:
+  device_id: <id_de_la_tv>
+data:
+  title: Front door
+  message: Someone is at the door
+  image: camera.front_door
+  refresh_ms: 400
+  duration: 20
+  buttons: [Unlock, Ignore]
+  event: true
+response_variable: r
+```
+
+Réagir à un bouton (événement de l'entité) :
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.salon_last_action
+    to: button
+actions:
+  - action: persistent_notification.create
+    data:
+      title: TV
+      message: "{{ state_attr('event.salon_last_action', 'action') }} (id {{ state_attr('event.salon_last_action', 'id') }})"
+```
+
+Ou par webhook externe, comme avant : `webhook_id: tv_front_door_buttons` (le webhook doit exister dans
+Home Assistant).
+
+Tableau de bord :
+
+```yaml
+action: tizen_notifier.dashboard_start
+target:
+  device_id: <id_de_la_tv>
+data:
+  dashboard: dashboard-salon
+  action_options: {}
+```
+
+(utilisez `options:` pour `art_mode`, `theme`, `scale`, `persist`, etc.)
+
+Mise en page personnalisée complète : passez `payload` (voir `usage.md` du projet `tizen-notifier`).
+
+## Migration depuis le package YAML
+
+1. Installez l'intégration et ajoutez chaque TV (même adresse, même jeton que `secrets.yaml`).
+2. Remplacez les appels `script.tizen_notify`, `script.tizen_notify_dismiss`, `script.tizen_dashboard`
+   par les services `tizen_notifier.notify`, `tizen_notifier.dismiss`, `tizen_notifier.dashboard_start/stop`,
+   avec `target:` sur l'appareil ou l'entité de la TV.
+3. Supprimez `ha/tizen_notifier.yaml` de `/config/packages/` (sinon les noms de scripts restent en double).
+4. Le secret `tizen_notifier_<tv>_auth` n'est plus utile.
+
+## Fichiers
+
+| Chemin | Rôle |
+|---|---|
+| `custom_components/tizen_notifier/` | L'intégration (config flow, coordonnateur, entités, services) |
+| `custom_components/tizen_notifier/services.yaml` | Description des services pour l'interface |
+| `custom_components/tizen_notifier/translations/` | Textes en anglais et en français |
+| `hacs.json` | Métadonnées HACS |
+
+## Limites connues
+
+- Une TV éteinte tue l'application (comportement de la TV) : `notify` la relance uniquement si la TV
+  répond `PowerState: on` ; il ne l'allume jamais.
+- Les images de caméras passent par `/api/camera_proxy/<entité>?token=...` : le jeton tourne, donc un
+  `refresh_ms` très long peut cesser de s'actualiser.
+- Les tableaux de bord sur la TV demandent une compilation de l'app avec `HA_URL` et `HA_TOKEN_FILE`
+  (jeton d'un utilisateur non administrateur). L'intégration ne fournit pas ce jeton.
+- L'intégration n'a pas été exécutée dans une instance Home Assistant réelle lors de sa création :
+  vérifiez le flux de configuration et un appel `notify` sur votre installation.

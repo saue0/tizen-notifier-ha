@@ -1,0 +1,388 @@
+notify:
+  name: Notify
+  description: Show an overlay message on a Tizen TV (builds the card from the fields, or sends `payload` as-is).
+  target:
+    entity:
+      integration: tizen_notifier
+      domain:
+        - binary_sensor
+        - sensor
+        - button
+        - event
+    device:
+      integration: tizen_notifier
+  fields:
+    entry_id:
+      description: Config entry id of the TV (optional; target or tv is usually enough)
+      selector:
+        text:
+    tv:
+      description: TV name (config entry title) or IP address
+      selector:
+        text:
+    title:
+      description: Heading
+      selector:
+        text:
+    message:
+      description: Body text (markup allowed when markup is on)
+      selector:
+        text:
+          multiline: true
+    image:
+      description: camera.* entity, /local/... path, or an allow-listed URL
+      selector:
+        text:
+    refresh_ms:
+      description: Re-fetch the image every N ms for a live-ish camera view (0 = still picture)
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 10000
+          step: 100
+    duration:
+      description: Seconds on screen (0 = until dismissed; with buttons, until timeout)
+      default: 10
+      selector:
+        number:
+          min: 0
+          max: 3600
+    anchor:
+      description: top-left, top, top-right, left, center, right, bottom-left, bottom, bottom-right
+      default: top-right
+      selector:
+        text:
+    sound:
+      description: WAV/MP3 URL or /local/... path
+      selector:
+        text:
+    volume:
+      description: Loudness 0-1 (cubed before sending to the TV)
+      default: 0.35
+      selector:
+        number:
+          min: 0
+          max: 1
+          step: 0.05
+    buttons:
+      description: List of labels or {id, label}. Takes the remote while shown; Back closes.
+      selector:
+        object:
+    webhook_id:
+      description: Home Assistant webhook id to receive {id, action, data}
+      selector:
+        text:
+    event:
+      description: Send callbacks to the built-in webhook (fires the event entity and tizen_notifier_callback event)
+      default: false
+      selector:
+        boolean:
+    id:
+      description: Message id; the same id again replaces the message in place
+      selector:
+        text:
+    markup:
+      description: Allow markup in the message
+      default: false
+      selector:
+        boolean:
+    timeout:
+      description: Hard time limit in seconds for messages with buttons (5..600)
+      selector:
+        number:
+          min: 5
+          max: 600
+    data:
+      description: Any JSON, sent back unchanged in callbacks
+      selector:
+        object:
+    ensure:
+      description: Start the notifier app first if it is not running (never turns the TV on)
+      default: true
+      selector:
+        boolean:
+    payload:
+      description: Full /notify request; overrides every field above except the target
+      selector:
+        object:
+
+dismiss:
+  name: Dismiss
+  description: Close one message by id, or all messages.
+  target:
+    entity:
+      integration: tizen_notifier
+    device:
+      integration: tizen_notifier
+  fields:
+    entry_id:
+      selector:
+        text:
+    tv:
+      selector:
+        text:
+    id:
+      description: Message id (leave empty with all=true to close everything)
+      selector:
+        text:
+    all:
+      description: Close every message
+      default: false
+      selector:
+        boolean:
+
+update:
+  name: Update message
+  description: Change named nodes of a message currently on screen.
+  target:
+    entity:
+      integration: tizen_notifier
+    device:
+      integration: tizen_notifier
+  fields:
+    entry_id:
+      selector:
+        text:
+    tv:
+      selector:
+        text:
+    id:
+      description: Message id
+      required: true
+      selector:
+        text:
+    nodes:
+      description: "{node_name: {property: value}}"
+      required: true
+      selector:
+        object:
+    duration:
+      selector:
+        number:
+          min: 0
+          max: 3600
+
+dashboard_start:
+  name: Start dashboard
+  description: Show a Home Assistant dashboard on the TV (the TV build needs HA_URL and HA_TOKEN_FILE).
+  target:
+    entity:
+      integration: tizen_notifier
+    device:
+      integration: tizen_notifier
+  fields:
+    entry_id:
+      selector:
+        text:
+    tv:
+      selector:
+        text:
+    dashboard:
+      description: Dashboard url_path
+      selector:
+        text:
+    config:
+      description: Inline dashboard config (alternative to dashboard)
+      selector:
+        object:
+    view:
+      description: View index or path
+      selector:
+        text:
+    options:
+      description: More /dashboard options (e.g. art_mode, theme, scale, persist, conditionals)
+      selector:
+        object:
+    ensure:
+      default: true
+      selector:
+        boolean:
+
+dashboard_stop:
+  name: Stop dashboard
+  description: Stop one dashboard session or all.
+  target:
+    entity:
+      integration: tizen_notifier
+    device:
+      integration: tizen_notifier
+  fields:
+    entry_id:
+      selector:
+        text:
+    tv:
+      selector:
+        text:
+    id:
+      description: Dashboard session id (default main)
+      selector:
+        text:
+    all:
+      default: false
+      selector:
+        boolean:
+
+selftest:
+  name: Self-test
+  description: Check which optional features the TV build supports (nothing is shown).
+  target:
+    entity:
+      integration: tizen_notifier
+    device:
+      integration: tizen_notifier
+  fields:
+    entry_id:
+      selector:
+        text:
+    tv:
+      selector:
+        text:
+
+restart:
+  name: Restart app
+  description: Relaunch the notifier app over the TV API (only when the TV is on).
+  target:
+    entity:
+      integration: tizen_notifier
+    device:
+      integration: tizen_notifier
+  fields:
+    entry_id:
+      selector:
+        text:
+    tv:
+      selector:
+        text:
+
+set_allow:
+  name: Set allow list
+  description: Replace and save the TV's allow list (hosts it may fetch media from and send callbacks to).
+  target:
+    entity:
+      integration: tizen_notifier
+    device:
+      integration: tizen_notifier
+  fields:
+    entry_id:
+      selector:
+        text:
+    tv:
+      selector:
+        text:
+    allow:
+      description: List of hosts or host:port
+      required: true
+      selector:
+        object:
+
+get_log:
+  name: Get log
+  description: Return the last log lines of the notifier app.
+  target:
+    entity:
+      integration: tizen_notifier
+    device:
+      integration: tizen_notifier
+  fields:
+    entry_id:
+      selector:
+        text:
+    tv:
+      selector:
+        text:
+    lines:
+      description: Number of lines (1..300)
+      default: 100
+      selector:
+        number:
+          min: 1
+          max: 300
+
+play:
+  name: Play video
+  description: Play a video through the relay in a window or full screen.
+  target:
+    entity:
+      integration: tizen_notifier
+    device:
+      integration: tizen_notifier
+  fields:
+    entry_id:
+      selector:
+        text:
+    tv:
+      selector:
+        text:
+    src:
+      description: Relay source path
+      selector:
+        text:
+    start:
+      description: Start time in seconds
+      selector:
+        number:
+          min: 0
+          max: 86400
+    volume:
+      selector:
+        number:
+          min: 0
+          max: 1
+          step: 0.05
+    w:
+      selector:
+        number:
+          min: 10
+          max: 1920
+    h:
+      selector:
+        number:
+          min: 10
+          max: 1080
+    x:
+      selector:
+        number:
+          min: 0
+          max: 1920
+    y:
+      selector:
+        number:
+          min: 0
+          max: 1080
+    anchor:
+      selector:
+        text:
+    margin:
+      selector:
+        object:
+    opacity:
+      selector:
+        number:
+          min: 0
+          max: 1
+          step: 0.05
+    quality:
+      selector:
+        text:
+    duration:
+      selector:
+        number:
+          min: 0
+          max: 86400
+    bg:
+      selector:
+        text:
+    level:
+      selector:
+        text:
+    id:
+      selector:
+        text:
+    ensure:
+      default: true
+      selector:
+        boolean:
+    payload:
+      selector:
+        object:

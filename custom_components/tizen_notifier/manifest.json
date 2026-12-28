@@ -1,0 +1,12 @@
+{
+  "domain": "tizen_notifier",
+  "name": "Tizen Notifier",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": ["http"],
+  "documentation": "https://github.com/erics/tizen-notifier-ha",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/erics/tizen-notifier-ha/issues",
+  "requirements": [],
+  "version": "1.0.0"
+}

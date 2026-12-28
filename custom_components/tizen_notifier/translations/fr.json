@@ -1,0 +1,83 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "TV Tizen Notifier",
+        "description": "Connexion a l'application notifier sur une TV Samsung Tizen. Le jeton est le jeton propre a la TV, integre a sa compilation.",
+        "data": {
+          "host": "Adresse IP ou nom de la TV",
+          "port": "Port du notifier",
+          "token": "Jeton de la TV",
+          "tv_api_port": "Port de l'API TV",
+          "ha_url": "URL de Home Assistant vue par la TV",
+          "scan_interval": "Intervalle de rafraichissement (secondes)"
+        },
+        "data_description": {
+          "host": "Exemple : 192.168.1.50",
+          "port": "Par defaut 9123",
+          "token": "Contenu de TOKEN_FILE dans build.env",
+          "tv_api_port": "Par defaut 8001 (redemarrage de l'app et etat d'alimentation)",
+          "ha_url": "Exemple : http://homeassistant.local:8123. Doit etre dans ALLOW de la TV. Sert aux images de cameras, aux chemins /local et aux callbacks.",
+          "scan_interval": "Frequence d'interrogation de /info (5 a 300 secondes)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Impossible de joindre la TV ou le notifier",
+      "invalid_auth": "La TV a refuse le jeton",
+      "unknown": "Erreur inattendue"
+    },
+    "abort": {
+      "already_configured": "Cette TV est deja configuree"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options Tizen Notifier",
+        "data": {
+          "host": "Adresse IP ou nom de la TV",
+          "port": "Port du notifier",
+          "token": "Jeton de la TV",
+          "tv_api_port": "Port de l'API TV",
+          "ha_url": "URL de Home Assistant vue par la TV",
+          "scan_interval": "Intervalle de rafraichissement (secondes)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Impossible de joindre la TV ou le notifier",
+      "invalid_auth": "La TV a refuse le jeton",
+      "unknown": "Erreur inattendue"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "online": {"name": "Notifier en ligne"}
+    },
+    "sensor": {
+      "active_messages": {"name": "Messages actifs"}
+    },
+    "event": {
+      "last_action": {"name": "Derniere action"}
+    },
+    "button": {
+      "selftest": {"name": "Lancer l'auto-test"},
+      "dismiss_all": {"name": "Fermer tous les messages"},
+      "restart": {"name": "Redemarrer l'application"},
+      "refresh": {"name": "Rafraichir"}
+    }
+  },
+  "services": {
+    "notify": {"name": "Notifier", "description": "Afficher un message en surimpression sur une TV Tizen."},
+    "dismiss": {"name": "Fermer", "description": "Fermer un message ou tous les messages."},
+    "update": {"name": "Modifier un message", "description": "Modifier des noeuds nommes d'un message affiche."},
+    "dashboard_start": {"name": "Demarrer un tableau de bord", "description": "Afficher un tableau de bord Home Assistant sur la TV."},
+    "dashboard_stop": {"name": "Arreter un tableau de bord", "description": "Arreter une session de tableau de bord."},
+    "selftest": {"name": "Auto-test", "description": "Verifier les fonctions supportees par la TV."},
+    "restart": {"name": "Redemarrer l'application", "description": "Relancer l'application notifier via l'API TV."},
+    "set_allow": {"name": "Definir la liste autorisee", "description": "Remplacer la liste des hotes autorises par la TV."},
+    "get_log": {"name": "Lire le journal", "description": "Retourner les dernieres lignes du journal du notifier."},
+    "play": {"name": "Lire une video", "description": "Lire une video via le relais."}
+  }
+}

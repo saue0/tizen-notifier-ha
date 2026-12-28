@@ -1,0 +1,83 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Tizen Notifier TV",
+        "description": "Connect to the notifier app on a Samsung Tizen TV. The token is the per-TV token baked into its build.",
+        "data": {
+          "host": "TV IP address or hostname",
+          "port": "Notifier port",
+          "token": "TV token",
+          "tv_api_port": "TV API port",
+          "ha_url": "Home Assistant URL as seen by the TV",
+          "scan_interval": "Poll interval (seconds)"
+        },
+        "data_description": {
+          "host": "Example: 192.168.1.50",
+          "port": "Default 9123",
+          "token": "From TOKEN_FILE in the build (build.env)",
+          "tv_api_port": "Default 8001 (used to restart the app and read power state)",
+          "ha_url": "Example: http://homeassistant.local:8123. Must be in the TV's ALLOW list. Used for camera images, /local paths and callbacks.",
+          "scan_interval": "How often to poll /info (5 to 300 seconds)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach the TV or the notifier app",
+      "invalid_auth": "The TV refused the token",
+      "unknown": "Unexpected error"
+    },
+    "abort": {
+      "already_configured": "This TV is already configured"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Tizen Notifier options",
+        "data": {
+          "host": "TV IP address or hostname",
+          "port": "Notifier port",
+          "token": "TV token",
+          "tv_api_port": "TV API port",
+          "ha_url": "Home Assistant URL as seen by the TV",
+          "scan_interval": "Poll interval (seconds)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach the TV or the notifier app",
+      "invalid_auth": "The TV refused the token",
+      "unknown": "Unexpected error"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "online": {"name": "Notifier online"}
+    },
+    "sensor": {
+      "active_messages": {"name": "Active messages"}
+    },
+    "event": {
+      "last_action": {"name": "Last action"}
+    },
+    "button": {
+      "selftest": {"name": "Run self-test"},
+      "dismiss_all": {"name": "Close all messages"},
+      "restart": {"name": "Restart app"},
+      "refresh": {"name": "Refresh"}
+    }
+  },
+  "services": {
+    "notify": {"name": "Notify", "description": "Show an overlay message on a Tizen TV."},
+    "dismiss": {"name": "Dismiss", "description": "Close one message or all messages."},
+    "update": {"name": "Update message", "description": "Change named nodes of a message on screen."},
+    "dashboard_start": {"name": "Start dashboard", "description": "Show a Home Assistant dashboard on the TV."},
+    "dashboard_stop": {"name": "Stop dashboard", "description": "Stop a dashboard session."},
+    "selftest": {"name": "Self-test", "description": "Check which features the TV build supports."},
+    "restart": {"name": "Restart app", "description": "Relaunch the notifier app over the TV API."},
+    "set_allow": {"name": "Set allow list", "description": "Replace the TV's allow list."},
+    "get_log": {"name": "Get log", "description": "Return the last log lines of the notifier app."},
+    "play": {"name": "Play video", "description": "Play a video through the relay."}
+  }
+}
