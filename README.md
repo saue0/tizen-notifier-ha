@@ -132,7 +132,7 @@ target:
   device_id: <id_de_la_tv>
 data:
   dashboard: dashboard-salon
-  action_options: {}
+  options: {}
 ```
 
 (utilisez `options:` pour `art_mode`, `theme`, `scale`, `persist`, etc.)
