@@ -532,13 +532,14 @@ class TizenNotifierPanel extends HTMLElement {
 
   connectedCallback() {
     if (this._built) return;
-    this._built = true;
     this.shadowRoot.innerHTML = `${this._styles()}${this._template()}`;
     this._bind();
     this._renderButtons();
     this._fit();
     this._resizeObserver = new ResizeObserver(() => this._fit());
     this._resizeObserver.observe(this._wrap);
+    this._built = true;
+    this._updateTvs();
     this._onSimpleChange();
   }
 
@@ -550,8 +551,10 @@ class TizenNotifierPanel extends HTMLElement {
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
+    // Home Assistant sets hass before it appends the element to the DOM.
+    if (!this._built) return;
     this._updateTvs();
-    if (first && this._built) this._onSimpleChange();
+    if (first) this._onSimpleChange();
   }
 
   get hass() {
@@ -953,7 +956,7 @@ class TizenNotifierPanel extends HTMLElement {
 
   _updateTvs() {
     const hass = this._hass;
-    if (!hass || !hass.states) return;
+    if (!this._built || !this._tvSelect || !hass || !hass.states) return;
     const tvs = [];
     for (const [entityId, st] of Object.entries(hass.states)) {
       const a = st.attributes || {};
