@@ -199,7 +199,6 @@ selftest:
       integration: tizen_notifier
     device:
       integration: tizen_notifier
-  fields:
 
 restart:
   name: Restart app
@@ -209,7 +208,6 @@ restart:
       integration: tizen_notifier
     device:
       integration: tizen_notifier
-  fields:
 
 set_allow:
   name: Set allow list
