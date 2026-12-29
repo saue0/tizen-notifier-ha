@@ -7,9 +7,9 @@ from typing import Any
 
 from aiohttp.web import Response
 
+from homeassistant.components import webhook
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import webhook
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import TizenNotifierApi
