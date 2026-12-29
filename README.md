@@ -85,7 +85,10 @@ de la TV (`response_variable`).
 | `tizen_notifier.play` | Lit une vidéo via le relais (`src`, `start`, `volume`, `w`, `h`…) |
 
 Champs principaux de `notify` : `title`, `message`, `image` (`camera.*`, `/local/...` ou URL autorisée),
-`refresh_ms`, `duration`, `anchor`, `sound` + `volume` (0–1, élevé au cube avant envoi), `buttons`
+`refresh_ms`, `duration`, `anchor`, `sound` + `volume` (0–1, élevé au cube avant envoi), `tts` (texte dit par
+la synthèse vocale de Home Assistant ; `tts_engine`, `tts_language`, `tts_options` sont optionnels ; `tts`
+remplace `sound` ; volume par défaut 1.0 pour la parole ; l'hôte de Home Assistant doit être dans `allow`),
+`buttons`
 (libellés ou `{id, label}`), `webhook_id`, `event` (callback vers le webhook intégré), `id`, `markup`,
 `timeout`, `data`, `ensure` (démarre l'app si besoin, ne rallume jamais la TV, défaut vrai), `payload`
 (requête `/notify` complète, prioritaire). Le comportement reprend exactement `script.tizen_notify` du
@@ -108,6 +111,21 @@ data:
   buttons: [Unlock, Ignore]
   event: true
 response_variable: r
+```
+
+Message avec une voix (TTS) :
+
+```yaml
+action: tizen_notifier.notify
+target:
+  device_id: <id_de_la_tv>
+data:
+  title: Porte d'entrée
+  message: Quelqu'un sonne
+  tts: Quelqu'un sonne à la porte d'entrée
+  tts_engine: tts.piper
+  tts_language: fr_FR
+  volume: 1.0
 ```
 
 Réagir à un bouton (événement de l'entité) :

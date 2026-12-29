@@ -49,9 +49,25 @@ notify:
       description: WAV/MP3 URL or /local/... path
       selector:
         text:
+    tts:
+      description: Text to speak as the sound (replaces sound). The Home Assistant host must be in the TV allow list.
+      selector:
+        text:
+          multiline: true
+    tts_engine:
+      description: TTS entity id (e.g. tts.piper). Defaults to the default Home Assistant TTS engine.
+      selector:
+        text:
+    tts_language:
+      description: Language code for TTS (optional, e.g. fr_FR)
+      selector:
+        text:
+    tts_options:
+      description: Extra options for the TTS engine (voice, etc.)
+      selector:
+        object:
     volume:
-      description: Loudness 0-1 (cubed before sending to the TV)
-      default: 0.35
+      description: Loudness 0-1 (cubed before sending to the TV). Default 0.35 for sound, 1.0 for tts.
       selector:
         number:
           min: 0

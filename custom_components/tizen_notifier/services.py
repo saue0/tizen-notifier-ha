@@ -10,6 +10,7 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.setup import async_setup_component
 from homeassistant.helpers import config_validation as cv, device_registry as dr, entity_registry as er
 
 from .api import TizenNotifierAuthError, TizenNotifierConnectionError, TizenNotifierError
@@ -107,7 +108,39 @@ def _as_bool(value: Any) -> bool:
     return bool(value)
 
 
-def build_notify_payload(
+async def _tts_url(
+    hass: HomeAssistant, ha_url: str, text: str, data: dict[str, Any]
+) -> str:
+    """Generate TTS audio with Home Assistant and return the URL the TV can fetch."""
+    if not ha_url:
+        raise HomeAssistantError("Set the Home Assistant URL in the integration options for TTS")
+    if "tts" not in hass.config.components:
+        raise HomeAssistantError("No TTS engine is loaded in Home Assistant")
+
+    from homeassistant.components import media_source
+    from homeassistant.components.tts import generate_media_source_id
+
+    if media_source.DOMAIN not in hass.config.components:
+        await async_setup_component(hass, media_source.DOMAIN, {})
+
+    engine = str(data.get("tts_engine") or "").strip() or None
+    language = str(data.get("tts_language") or "").strip() or None
+    options = data.get("tts_options") or None
+    try:
+        media_id = generate_media_source_id(hass, text, engine, language, options)
+        resolved = await media_source.async_resolve_media(hass, media_id, None)
+    except HomeAssistantError as err:
+        raise HomeAssistantError(f"TTS failed: {err}") from err
+    except Exception as err:  # noqa: BLE001 - keep the service error readable
+        raise HomeAssistantError(f"TTS failed: {err}") from err
+
+    url = resolved.url
+    if url.startswith("/"):
+        url = f"{ha_url}{url}"
+    return url
+
+
+async def build_notify_payload(
     hass: HomeAssistant, runtime: TizenNotifierRuntime, data: dict[str, Any]
 ) -> dict[str, Any]:
     """Build a /notify request, like script.tizen_notify in the YAML package."""
@@ -275,8 +308,15 @@ def build_notify_payload(
         if data.get("data") is None:
             request["data"] = {"entry_id": entry.entry_id}
 
+    tts_text = str(data.get("tts") or "").strip()
     sound = data.get("sound")
-    if sound:
+    if tts_text:
+        src = await _tts_url(hass, ha_url, tts_text, data)
+        # Speech needs full scale by default (the 0.35 default is for chimes/tones).
+        volume = float(data.get("volume", 1.0))
+        volume = min(max(volume, 0.0), 1.0)
+        request["sound"] = {"src": src, "volume": volume**3}
+    elif sound:
         src = str(sound)
         if src.startswith("/"):
             src = f"{ha_url}{src}"
@@ -303,7 +343,7 @@ async def _handle_notify(hass: HomeAssistant, call: ServiceCall) -> dict[str, An
             await runtime.api.ensure_running()
         except TizenNotifierError as err:
             raise _http_error(err) from err
-    payload = build_notify_payload(hass, runtime, call.data)
+    payload = await build_notify_payload(hass, runtime, call.data)
     try:
         return await runtime.api.notify(payload)
     except TizenNotifierError as err:
@@ -447,6 +487,10 @@ SCHEMAS: dict[str, vol.Schema] = {
             vol.Optional("duration"): vol.Coerce(float),
             vol.Optional("anchor"): cv.string,
             vol.Optional("sound"): cv.string,
+            vol.Optional("tts"): cv.string,
+            vol.Optional("tts_engine"): cv.string,
+            vol.Optional("tts_language"): cv.string,
+            vol.Optional("tts_options"): dict,
             vol.Optional("volume"): vol.Coerce(float),
             vol.Optional("buttons"): vol.Any(cv.string, dict, list),
             vol.Optional("webhook_id"): cv.string,
