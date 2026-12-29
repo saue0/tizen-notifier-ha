@@ -42,7 +42,9 @@ Assistant, puis redémarrez.
 | URL de Home Assistant vue par la TV | `get_url()` | Ex. `http://192.168.0.20:8123`. Sert aux images de caméras, aux chemins `/local` et aux callbacks. Doit être dans `ALLOW` |
 | Intervalle (s) | 15 | Fréquence d'interrogation de `/info` |
 
-La configuration est validée à l'enregistrement : `GET /info` avec le jeton doit répondre 200.
+La configuration est validée à l'enregistrement : `GET /info` avec le jeton doit répondre 200. Si
+l'application est fermée et la TV allumée, elle est d'abord lancée via l'API TV (port 8001), puis la
+validation est relancée. Une TV éteinte n'est jamais rallumée.
 Les options se modifient ensuite via **Configurer** sur l'intégration (l'entrée est rechargée).
 
 Ajoutez une entrée par TV. Chaque TV est un appareil distinct.

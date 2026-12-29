@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "TV Tizen Notifier",
-        "description": "Connexion a l'application notifier sur une TV Samsung Tizen. Le jeton est le jeton propre a la TV, integre a sa compilation.",
+        "description": "Connexion a l'application notifier sur une TV Samsung Tizen. Le jeton est le jeton propre a la TV, integre a sa compilation. Si l'application est fermee et la TV allumee, elle est lancee pendant la validation.",
         "data": {
           "host": "Adresse IP ou nom de la TV",
           "port": "Port du notifier",

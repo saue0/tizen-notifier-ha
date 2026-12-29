@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Tizen Notifier TV",
-        "description": "Connect to the notifier app on a Samsung Tizen TV. The token is the per-TV token baked into its build.",
+        "description": "Connect to the notifier app on a Samsung Tizen TV. The token is the per-TV token baked into its build. If the app is closed and the TV is on, it is started during validation.",
         "data": {
           "host": "TV IP address or hostname",
           "port": "Notifier port",

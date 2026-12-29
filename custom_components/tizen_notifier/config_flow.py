@@ -69,7 +69,18 @@ async def _validate(hass: HomeAssistant, data: dict[str, Any]) -> str | None:
     except TizenNotifierAuthError:
         return "invalid_auth"
     except TizenNotifierConnectionError:
-        return "cannot_connect"
+        # The app may be closed (the TV kills it on power off). Start it when the TV is on, then retry.
+        _LOGGER.debug("Notifier app did not answer on %s, trying to launch it", data[CONF_HOST])
+        try:
+            await api.ensure_running(timeout=30)
+            await api.info()
+        except TizenNotifierAuthError:
+            return "invalid_auth"
+        except TizenNotifierConnectionError:
+            return "cannot_connect"
+        except Exception:  # noqa: BLE001 - keep the flow explainable on any surprise
+            _LOGGER.exception("Unexpected error while starting Tizen Notifier")
+            return "unknown"
     except Exception:  # noqa: BLE001 - keep the flow explainable on any surprise
         _LOGGER.exception("Unexpected error while validating Tizen Notifier")
         return "unknown"
