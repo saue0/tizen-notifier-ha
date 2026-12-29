@@ -64,6 +64,27 @@ Ajoutez une entrée par TV. Chaque TV est un appareil distinct.
 Un événement Home Assistant `tizen_notifier_callback` est aussi émis à chaque callback
 (`{entry_id, id, action, data}`), utilisable dans les automatisations.
 
+## Panneau dans la barre latérale
+
+L'intégration ajoute un panneau **Tizen Notifier** dans la barre latérale de Home Assistant
+(`/tizen-notifier`). Il sert à composer un message, voir son rendu sur un écran TV 1920×1080 et
+l'envoyer sur une TV.
+
+- **Formulaire** : titre, message, image, position, durée, largeur, niveau, boutons, son ou voix
+  TTS. L'aperçu et la requête `/notify` se mettent à jour pendant la saisie.
+- **JSON / payload** : éditeur de la requête `/notify` complète (tous les nœuds de `usage.md` :
+  dégradés, ombres, images, GIF, Lottie, `nui:`, animations, boutons, focus, barre de progression…).
+  Le bouton **Charger l'exemple complet** charge l'exemple « toutes les options » du projet
+  `tizen-notifier`, le bouton **Copier depuis le formulaire** convertit le formulaire en JSON, et
+  **Formater** remet le JSON en forme. Les erreurs de syntaxe et l'absence de `root` sont signalées.
+- **Aperçu** : même moteur de rendu que le simulateur (texte avec contour et ombre, ellipse,
+  Lottie, `nui:TextLabel`, animations, focus des boutons, barre de progression).
+- **Envoyer sur la TV** appelle le service `tizen_notifier.notify` sur la TV choisie (le mode JSON
+  passe par le champ `payload`).
+
+Pour une TV fermée, l'option « Lancer l'app si elle est fermée » envoie `ensure: true` (la TV n'est
+jamais rallumée).
+
 ## Services
 
 Tous les services acceptent une **cible** (appareil ou entité de l'intégration). En YAML seulement, `tv`
@@ -85,7 +106,8 @@ de la TV (`response_variable`).
 | `tizen_notifier.play` | Lit une vidéo via le relais (`src`, `start`, `volume`, `w`, `h`…) |
 
 Champs principaux de `notify` : `title`, `message`, `image` (`camera.*`, `/local/...` ou URL autorisée),
-`refresh_ms`, `duration`, `anchor`, `sound` + `volume` (0–1, élevé au cube avant envoi), `tts` (texte dit par
+`refresh_ms`, `duration`, `anchor`, `w` (largeur de la fenêtre, 200–1920), `level` (`base`, `medium`,
+`high`, `top`), `sound` + `volume` (0–1, élevé au cube avant envoi), `tts` (texte dit par
 la synthèse vocale de Home Assistant ; `tts_engine`, `tts_language`, `tts_options` sont optionnels ; `tts`
 remplace `sound` ; volume par défaut 1.0 pour la parole ; l'hôte de Home Assistant doit être dans `allow`),
 `buttons`
@@ -220,6 +242,8 @@ double).
 | `custom_components/tizen_notifier/` | L'intégration (config flow, coordonnateur, entités, services) |
 | `custom_components/tizen_notifier/services.yaml` | Description des services pour l'interface |
 | `custom_components/tizen_notifier/translations/` | Textes en anglais et en français |
+| `custom_components/tizen_notifier/panel.py` | Enregistre le panneau de la barre latérale et ses fichiers |
+| `custom_components/tizen_notifier/frontend/` | Panneau (générateur, aperçu, Lottie, exemple complet) |
 | `hacs.json` | Métadonnées HACS |
 
 ## Limites connues

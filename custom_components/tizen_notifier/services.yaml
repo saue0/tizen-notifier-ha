@@ -45,6 +45,24 @@ notify:
       default: top-right
       selector:
         text:
+    w:
+      description: Window width in pixels (200..1920)
+      default: 900
+      selector:
+        number:
+          min: 200
+          max: 1920
+          step: 10
+    level:
+      description: Window layer (base, medium, high, top)
+      default: base
+      selector:
+        select:
+          options:
+            - base
+            - medium
+            - high
+            - top
     sound:
       description: WAV/MP3 URL or /local/... path
       selector:

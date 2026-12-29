@@ -161,7 +161,8 @@ async def build_notify_payload(
 
     has_img = len(source) > 0
     duration = float(data.get("duration", DEFAULT_NOTIFY_DURATION))
-    width = 900
+    width = int(data.get("w", 900) or 900)
+    width = min(max(width, 200), 1920)
     card_h = 230 if has_img else 200
     tx = 370 if has_img else 40
     tw = width - tx - 40
@@ -290,6 +291,8 @@ async def build_notify_payload(
         },
     }
 
+    if data.get("level"):
+        request["level"] = str(data["level"])
     if data.get("id"):
         request["id"] = str(data["id"])
     if "timeout" in data and data["timeout"] is not None:
@@ -486,6 +489,8 @@ SCHEMAS: dict[str, vol.Schema] = {
             vol.Optional("refresh_ms"): vol.All(vol.Coerce(int), vol.Range(min=0, max=10000)),
             vol.Optional("duration"): vol.Coerce(float),
             vol.Optional("anchor"): cv.string,
+            vol.Optional("w"): vol.All(vol.Coerce(int), vol.Range(min=10, max=1920)),
+            vol.Optional("level"): cv.string,
             vol.Optional("sound"): cv.string,
             vol.Optional("tts"): cv.string,
             vol.Optional("tts_engine"): cv.string,

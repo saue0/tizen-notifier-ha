@@ -3,10 +3,10 @@
   "name": "Tizen Notifier",
   "codeowners": ["@saue0"],
   "config_flow": true,
-  "dependencies": ["http", "webhook"],
+  "dependencies": ["http", "webhook", "frontend", "panel_custom"],
   "documentation": "https://github.com/saue0/tizen-notifier-ha",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/saue0/tizen-notifier-ha/issues",
   "requirements": [],
-  "version": "1.1.0"
+  "version": "1.2.0"
 }

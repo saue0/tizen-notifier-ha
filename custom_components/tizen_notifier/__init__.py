@@ -28,14 +28,16 @@ from .const import (
 )
 from .coordinator import TizenNotifierCoordinator, TizenNotifierRuntime
 from .helpers import callback_webhook_id, options_value
+from .panel import async_register_panel
 from .services import async_setup_services
 
 _LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
-    """Register integration-wide services."""
+    """Register integration-wide services and the sidebar panel."""
     await async_setup_services(hass)
+    await async_register_panel(hass)
     return True
 
 
