@@ -12,14 +12,6 @@ notify:
     device:
       integration: tizen_notifier
   fields:
-    entry_id:
-      description: Config entry id of the TV (optional; target or tv is usually enough)
-      selector:
-        text:
-    tv:
-      description: TV name (config entry title) or IP address
-      selector:
-        text:
     title:
       description: Heading
       selector:
@@ -116,12 +108,6 @@ dismiss:
     device:
       integration: tizen_notifier
   fields:
-    entry_id:
-      selector:
-        text:
-    tv:
-      selector:
-        text:
     id:
       description: Message id (leave empty with all=true to close everything)
       selector:
@@ -141,12 +127,6 @@ update:
     device:
       integration: tizen_notifier
   fields:
-    entry_id:
-      selector:
-        text:
-    tv:
-      selector:
-        text:
     id:
       description: Message id
       required: true
@@ -172,12 +152,6 @@ dashboard_start:
     device:
       integration: tizen_notifier
   fields:
-    entry_id:
-      selector:
-        text:
-    tv:
-      selector:
-        text:
     dashboard:
       description: Dashboard url_path
       selector:
@@ -208,12 +182,6 @@ dashboard_stop:
     device:
       integration: tizen_notifier
   fields:
-    entry_id:
-      selector:
-        text:
-    tv:
-      selector:
-        text:
     id:
       description: Dashboard session id (default main)
       selector:
@@ -232,12 +200,6 @@ selftest:
     device:
       integration: tizen_notifier
   fields:
-    entry_id:
-      selector:
-        text:
-    tv:
-      selector:
-        text:
 
 restart:
   name: Restart app
@@ -248,12 +210,6 @@ restart:
     device:
       integration: tizen_notifier
   fields:
-    entry_id:
-      selector:
-        text:
-    tv:
-      selector:
-        text:
 
 set_allow:
   name: Set allow list
@@ -264,12 +220,6 @@ set_allow:
     device:
       integration: tizen_notifier
   fields:
-    entry_id:
-      selector:
-        text:
-    tv:
-      selector:
-        text:
     allow:
       description: List of hosts or host:port
       required: true
@@ -285,12 +235,6 @@ get_log:
     device:
       integration: tizen_notifier
   fields:
-    entry_id:
-      selector:
-        text:
-    tv:
-      selector:
-        text:
     lines:
       description: Number of lines (1..300)
       default: 100
@@ -308,12 +252,6 @@ play:
     device:
       integration: tizen_notifier
   fields:
-    entry_id:
-      selector:
-        text:
-    tv:
-      selector:
-        text:
     src:
       description: Relay source path
       selector:

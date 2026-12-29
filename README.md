@@ -66,9 +66,10 @@ Un événement Home Assistant `tizen_notifier_callback` est aussi émis à chaqu
 
 ## Services
 
-Tous les services acceptent une **cible** (appareil ou entité de l'intégration), ou `tv` (nom de la TV ou
-IP), ou `entry_id`. Sans cible, si une seule TV est configurée, elle est utilisée. Tous renvoient la
-réponse JSON de la TV (`response_variable`).
+Tous les services acceptent une **cible** (appareil ou entité de l'intégration). En YAML seulement, `tv`
+(nom de la TV ou IP) et `entry_id` sont aussi acceptés ; ces deux champs ne sont pas affichés dans
+l'interface. Sans cible, si une seule TV est configurée, elle est utilisée. Tous renvoient la réponse JSON
+de la TV (`response_variable`).
 
 | Service | Rôle |
 |---|---|
