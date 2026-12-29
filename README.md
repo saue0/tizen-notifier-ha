@@ -141,12 +141,56 @@ Mise en page personnalisée complète : passez `payload` (voir `usage.md` du pro
 
 ## Migration depuis le package YAML
 
-1. Installez l'intégration et ajoutez chaque TV (même adresse, même jeton que `secrets.yaml`).
-2. Remplacez les appels `script.tizen_notify`, `script.tizen_notify_dismiss`, `script.tizen_dashboard`
-   par les services `tizen_notifier.notify`, `tizen_notifier.dismiss`, `tizen_notifier.dashboard_start/stop`,
-   avec `target:` sur l'appareil ou l'entité de la TV.
-3. Supprimez `ha/tizen_notifier.yaml` de `/config/packages/` (sinon les noms de scripts restent en double).
-4. Le secret `tizen_notifier_<tv>_auth` n'est plus utile.
+Le package `ha/tizen_notifier.yaml` n'est pas converti automatiquement. Voici la correspondance à faire à la
+main :
+
+| Package YAML | Intégration Tizen Notifier |
+|---|---|
+| `rest_command.tizen_notifier_<tv>` + secret `tizen_notifier_<tv>_auth` | Une entrée par TV (adresse et jeton dans l'interface) |
+| `script.tizen_notify` (champs `title`, `message`, `image`, `buttons`, `sound`…) | Service `tizen_notifier.notify` (mêmes champs) |
+| `script.tizen_notify_dismiss` | Service `tizen_notifier.dismiss` |
+| `script.tizen_dashboard` (action `start` / `stop`) | Services `tizen_notifier.dashboard_start` / `tizen_notifier.dashboard_stop` |
+| `script.tizen_notifier_ensure` | Automatique dans `notify` et `dashboard_start` (`ensure: true` par défaut) ; sinon service `tizen_notifier.restart` |
+| Champ `tv: living_room` (clé de `tvs`) | `target:` sur l'appareil ou l'entité de la TV, ou `tv: <nom ou IP>` |
+| `webhook_id` externe | `webhook_id` (inchangé) ou `event: true` pour le webhook intégré (entité événement + événement `tizen_notifier_callback`) |
+| Clé `tv` dans les sélecteurs des scripts | Plus besoin : une entrée par TV dans l'interface |
+| Secret `tizen_notifier_<tv>_auth` | Supprimé : le jeton est dans les options de la TV |
+
+Étapes :
+
+1. Installez l'intégration et ajoutez chaque TV (même adresse et même jeton que `secrets.yaml`).
+2. Remplacez les appels aux scripts par les services `tizen_notifier.*`, avec `target:` sur la TV.
+   Exemple, avant / après :
+
+   ```yaml
+   # Avant (package)
+   action: script.tizen_notify
+   data:
+     tv: living_room
+     title: Front door
+     message: Someone is at the door
+     image: camera.front_door
+     buttons: [Unlock, Ignore]
+   response_variable: r
+   ```
+
+   ```yaml
+   # Après (intégration)
+   action: tizen_notifier.notify
+   target:
+     device_id: <id_de_la_tv>
+   data:
+     title: Front door
+     message: Someone is at the door
+     image: camera.front_door
+     buttons: [Unlock, Ignore]
+   response_variable: r
+   ```
+
+3. Supprimez `ha/tizen_notifier.yaml` de `/config/packages/` (sinon les scripts et `rest_command` restent en
+double).
+4. Supprimez les secrets `tizen_notifier_<tv>_auth` de `secrets.yaml`.
+5. Redémarrez Home Assistant.
 
 ## Fichiers
 
