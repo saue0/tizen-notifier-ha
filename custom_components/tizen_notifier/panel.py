@@ -40,7 +40,7 @@ async def async_register_panel(hass: HomeAssistant) -> None:
         "webcomponent_name": "tizen-notifier-panel",
         "sidebar_title": "Tizen Notifier",
         "sidebar_icon": "mdi:television",
-        "module_url": f"{PANEL_STATIC_URL}/tizen-notifier-panel.js?v=1.2.6",
+        "module_url": f"{PANEL_STATIC_URL}/tizen-notifier-panel.js?v=1.2.8",
         "config": {},
         "require_admin": False,
         "embed_iframe": False,

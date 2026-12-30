@@ -518,7 +518,7 @@ const NODE_TYPES = {
       x: 40, w: Math.max(200, width - 80), text: 'Nouveau texte', size: 28, color: '#ffffff',
     }),
     fields: [
-      { k: 'text', label: 'Texte', type: 'textarea', wide: true },
+      { k: 'text', label: 'Texte', type: 'textarea', wide: true, main: true },
       { k: 'size', label: 'Taille (pt)', type: 'number', placeholder: '28' },
       { k: 'color', label: 'Couleur', type: 'text', placeholder: '#ffffff' },
       { k: 'align', label: 'Alignement', type: 'select', options: [['', 'Défaut'], ['left', 'Gauche'], ['center', 'Centre'], ['right', 'Droite']] },
@@ -611,7 +611,7 @@ const NODE_TYPES = {
       bg: '#2a2a33', radius: 35, focus_bg: '#2f7fd6', focus_scale: 1.06,
     }),
     fields: [
-      { k: 'label', label: 'Libellé', type: 'text', placeholder: 'Bouton', local: true },
+      { k: 'label', label: 'Libellé', type: 'text', placeholder: 'Bouton', local: true, main: true },
       { k: 'action', label: 'Action (id du callback)', type: 'text', placeholder: 'unlock', local: true },
       { k: 'size', label: 'Taille du texte (pt)', type: 'number', placeholder: '28', local: true },
       { k: 'color', label: 'Couleur du texte', type: 'text', placeholder: '#ffffff', local: true },
@@ -646,10 +646,6 @@ class TizenNotifierPanel extends HTMLElement {
     this._tvId = '';
     this._mode = 'simple';
     this._soundMode = 'none';
-    this._buttons = [
-      { label: 'Déverrouiller', id: 'unlock' },
-      { label: 'Ignorer', id: 'ignore' },
-    ];
     this._nodes = this._defaultNodes();
     this._renderAnimations = [];
     this._renderLotties = [];
@@ -663,7 +659,6 @@ class TizenNotifierPanel extends HTMLElement {
     if (this._built) return;
     this.shadowRoot.innerHTML = `${this._styles()}${this._template()}`;
     this._bind();
-    this._renderButtons();
     this._renderNodes();
     this._fit();
     this._resizeObserver = new ResizeObserver(() => this._fit());
@@ -739,6 +734,8 @@ class TizenNotifierPanel extends HTMLElement {
       .node-head label.field { flex:1; margin-bottom:0; min-width:0; }
       .node-head .btn.icon { padding:3px 8px; font-size:12px; line-height:1.2; }
       .node-head .btn.icon:disabled { opacity:.35; cursor:default; }
+      .node-main { margin-bottom:8px; }
+      .node-main label.field { margin-bottom:0; }
       .node-attrs { border-top:1px solid #2c313c; margin-top:8px; padding-top:8px; }
       .node-attrs > summary { cursor:pointer; font-size:12px; color:#98a0b0; user-select:none; list-style:none; display:flex; align-items:center; gap:6px; }
       .node-attrs > summary::-webkit-details-marker { display:none; }
@@ -858,13 +855,6 @@ class TizenNotifierPanel extends HTMLElement {
             </div>
             <p class="node-empty" id="node-empty">Aucun nœud. Ajoutez-en un pour remplir le message.</p>
             <div id="node-rows"></div>
-          </section>
-          <section class="card">
-            <h2>Boutons</h2>
-            <div id="button-rows"></div>
-            <div class="actions">
-              <button class="btn small ghost" id="add-button" type="button">+ Ajouter un bouton</button>
-            </div>
           </section>
           <section class="card">
             <h2>Son</h2>
@@ -1004,12 +994,6 @@ class TizenNotifierPanel extends HTMLElement {
       $(id).addEventListener('change', () => this._onSimpleChange());
     });
 
-    root.getElementById('add-button').addEventListener('click', () => {
-      this._buttons.push({ label: 'Nouveau bouton', id: 'action_' + (this._buttons.length + 1) });
-      this._renderButtons();
-      this._onSimpleChange();
-    });
-
     root.getElementById('add-node').addEventListener('click', () => {
       const type = root.getElementById('node-type').value;
       const spec = NODE_TYPES[type] || NODE_TYPES.text;
@@ -1106,44 +1090,11 @@ class TizenNotifierPanel extends HTMLElement {
     $('width').value = 900;
     $('level').value = 'base';
     this._soundMode = 'none';
-    this._buttons = [
-      { label: 'Déverrouiller', id: 'unlock' },
-      { label: 'Ignorer', id: 'ignore' },
-    ];
     this._nodes = this._defaultNodes();
     root.querySelectorAll('#sound-tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === 'none'));
     root.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('active', p.dataset.panel === 'none'));
-    this._renderButtons();
     this._renderNodes();
     this._onSimpleChange();
-  }
-
-  _renderButtons() {
-    const container = this.shadowRoot.getElementById('button-rows');
-    container.innerHTML = '';
-    this._buttons.forEach((b, index) => {
-      const row = document.createElement('div');
-      row.className = 'button-row';
-      row.innerHTML = `
-        <input type="text" value="${escapeHtml(b.label).replace(/"/g, '&quot;')}" placeholder="Libellé" data-k="label" data-i="${index}">
-        <input type="text" value="${escapeHtml(b.id).replace(/"/g, '&quot;')}" placeholder="id (callback)" data-k="id" data-i="${index}">
-        <button class="btn small danger ghost" type="button" data-remove="${index}">✕</button>
-      `;
-      container.appendChild(row);
-    });
-    container.querySelectorAll('input').forEach((input) => {
-      input.addEventListener('input', () => {
-        this._buttons[Number(input.dataset.i)][input.dataset.k] = input.value;
-        this._onSimpleChange();
-      });
-    });
-    container.querySelectorAll('[data-remove]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this._buttons.splice(Number(btn.dataset.remove), 1);
-        this._renderButtons();
-        this._onSimpleChange();
-      });
-    });
   }
 
   // ---- TVs ----------------------------------------------------------------
@@ -1215,7 +1166,6 @@ class TizenNotifierPanel extends HTMLElement {
       duration: Number($('duration').value || 0),
       width: clamp(Math.round(Number($('width').value || 900)), 200, 1920),
       level: $('level').value,
-      buttons: this._buttons.map((b) => ({ id: b.id, label: b.label })),
       soundMode: this._soundMode,
       soundFile: $('sound-file').value.trim(),
       ttsText: $('tts-text').value.trim(),
@@ -1283,9 +1233,13 @@ class TizenNotifierPanel extends HTMLElement {
       const card = document.createElement('div');
       card.className = 'node-card';
       const checks = [];
+      const mainFields = [];
       const fields = [];
       for (const f of spec.fields) {
-        (f.type === 'checkbox' ? checks : fields).push(this._fieldHtml(node, index, f));
+        const html = this._fieldHtml(node, index, f);
+        if (f.type === 'checkbox') checks.push(html);
+        else if (f.main) mainFields.push(html);
+        else fields.push(html);
       }
       const nameField = this._fieldHtml(node, index, { k: 'name', label: '', type: 'text', placeholder: 'Nom (/update)' });
       const pos = [
@@ -1302,13 +1256,14 @@ class TizenNotifierPanel extends HTMLElement {
           <button class="btn icon ghost" type="button" data-act="down" data-i="${index}" title="Descendre"${index === this._nodes.length - 1 ? ' disabled' : ''}>↓</button>
           <button class="btn icon danger ghost" type="button" data-act="remove" data-i="${index}" title="Supprimer">✕</button>
         </div>
-        <details class="node-attrs">
+        ${mainFields.length ? `<div class="node-main">${mainFields.join('')}</div>` : ''}
+        ${fields.length || checks.length ? `<details class="node-attrs">
           <summary>Attributs du type</summary>
           <div class="node-grid">
             ${fields.join('')}
             ${checks.length ? `<div class="node-checks">${checks.join('')}</div>` : ''}
           </div>
-        </details>
+        </details>` : ''}
         <div class="pos-grid">${pos}</div>`;
       container.appendChild(card);
     });
@@ -1458,27 +1413,7 @@ class TizenNotifierPanel extends HTMLElement {
       children.push(node);
       contentBottom = Math.max(contentBottom, num(node.y, 0) + this._estimateHeight(node));
     }
-    const buttons = v.buttons.filter((b) => String(b.label || '').trim());
-    const count = buttons.length;
-    let buttonsBottom = 0;
-    if (count) {
-      const by = children.length ? Math.round(contentBottom + 20) : 24;
-      const bw = Math.floor((width - 80 - 20 * (count - 1)) / count);
-      buttons.forEach((button, index) => {
-        const label = String(button.label || '');
-        const buttonId = String(button.id || label.toLowerCase().replace(/ /g, '_'));
-        children.push({
-          type: 'box', action: buttonId, x: 40 + index * (bw + 20), y: by, w: bw, h: 70,
-          radius: 35, bg: '#2a2a33', focus: { bg: '#2f7fd6', scale: 1.06 },
-          children: [{
-            type: 'text', x: 0, y: 0, w: bw, h: 70, text: label, size: 28,
-            color: '#ffffff', align: 'center', valign: 'center',
-          }],
-        });
-      });
-      buttonsBottom = by + 70;
-    }
-    const height = Math.max(140, Math.ceil(Math.max(contentBottom, buttonsBottom) + 24));
+    const height = Math.max(140, Math.ceil(contentBottom + 24));
 
     return {
       duration: v.duration,
@@ -1549,10 +1484,24 @@ class TizenNotifierPanel extends HTMLElement {
 
   async _renderTemplateText(text) {
     if (typeof text !== 'string' || !(text.includes('{{') || text.includes('{%'))) return text;
-    if (!this._hass || !this._hass.callService) return text;
+    if (!this._hass) return text;
     try {
-      const res = await this._hass.callService('tizen_notifier', 'render', { template: text }, undefined, false, true);
-      return res && res.text !== undefined ? String(res.text) : text;
+      if (this._hass.callWS) {
+        const res = await this._hass.callWS({
+          type: 'call_service',
+          domain: 'tizen_notifier',
+          service: 'render',
+          service_data: { template: text },
+          return_response: true,
+        });
+        const body = res && res.response !== undefined ? res.response : res;
+        return body && body.text !== undefined ? String(body.text) : text;
+      }
+      if (this._hass.callService) {
+        const res = await this._hass.callService('tizen_notifier', 'render', { template: text }, undefined, false, true);
+        return res && res.text !== undefined ? String(res.text) : text;
+      }
+      return text;
     } catch (err) {
       const msg = (err && err.body && err.body.message) || (err && err.message) || String(err);
       return `⚠ ${msg}`;
