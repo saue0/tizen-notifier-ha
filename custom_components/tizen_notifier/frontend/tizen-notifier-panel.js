@@ -1,5 +1,6 @@
 /* Tizen Notifier panel: message generator, JSON payload editor and TV preview. */
 const PANEL_STATIC = '/tizen_notifier_static';
+const PANEL_STORE_KEY = 'tizen-notifier-panel-v1';
 const SCREEN_W = 1920;
 const SCREEN_H = 1080;
 
@@ -652,6 +653,7 @@ class TizenNotifierPanel extends HTMLElement {
     this._previewButtons = [];
     this._selected = 0;
     this._jsonTimer = null;
+    this._saveTimer = null;
     this._built = false;
   }
 
@@ -659,6 +661,7 @@ class TizenNotifierPanel extends HTMLElement {
     if (this._built) return;
     this.shadowRoot.innerHTML = `${this._styles()}${this._template()}`;
     this._bind();
+    this._restore();
     this._renderNodes();
     this._fit();
     this._resizeObserver = new ResizeObserver(() => this._fit());
@@ -761,6 +764,7 @@ class TizenNotifierPanel extends HTMLElement {
       .switch:hover { border-color:#3b6cb5; }
       .switch input { accent-color:#3b82f6; width:16px; height:16px; margin:0; cursor:pointer; }
       .error { color:#fca5a5; font-size:12px; margin-top:8px; white-space:pre-wrap; }
+      .save-note { color:#98a0b0; font-size:12px; margin-top:8px; min-height:16px; }
       .status { color:#98a0b0; font-size:12px; margin-left:auto; align-self:center; }
       .preview { position:sticky; top:18px; }
       .preview-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
@@ -909,13 +913,14 @@ class TizenNotifierPanel extends HTMLElement {
         </div>
         <div class="actions">
           <button class="btn primary" type="button" id="send">Envoyer sur la TV</button>
-          <button class="btn ghost" type="button" id="reset">Réinitialiser</button>
+          <button class="btn ghost" type="button" id="reset" title="Efface la sauvegarde et remet le formulaire par défaut">Réinitialiser au défaut</button>
           <label class="switch" title="Si l'application Tizen Notifier est fermée sur la TV, la lancer avant d'envoyer le message.">
             <input type="checkbox" id="ensure" checked>
             <span>Lancer l'app si elle est fermée</span>
           </label>
           <span class="status" id="status"></span>
         </div>
+        <div class="save-note" id="save-note"></div>
       </main>
       <aside class="preview">
         <div class="preview-head">
@@ -993,11 +998,14 @@ class TizenNotifierPanel extends HTMLElement {
       $(id).addEventListener('input', () => this._onSimpleChange());
       $(id).addEventListener('change', () => this._onSimpleChange());
     });
+    $('ensure').addEventListener('change', () => this._onSimpleChange());
 
     root.getElementById('add-node').addEventListener('click', () => {
-      const type = root.getElementById('node-type').value;
-      const spec = NODE_TYPES[type] || NODE_TYPES.text;
+      const chosen = root.getElementById('node-type').value;
+      const type = NODE_TYPES[chosen] ? chosen : 'text';
+      const spec = NODE_TYPES[type];
       const node = spec.make(this._simpleValues().width);
+      node.type = type;
       node.y = this._nextNodeY();
       this._nodes.push(node);
       this._renderNodes();
@@ -1082,19 +1090,121 @@ class TizenNotifierPanel extends HTMLElement {
     });
   }
 
+  // ---- save (localStorage) and reset --------------------------------------
+
+  _setSaveNote(text) {
+    const note = this.shadowRoot && this.shadowRoot.getElementById('save-note');
+    if (note) note.textContent = text;
+  }
+
+  _defaultFields() {
+    return {
+      anchor: 'top-right',
+      duration: '20',
+      width: '900',
+      level: 'base',
+      'sound-file': '',
+      'tts-text': "Quelqu'un sonne à la porte d'entrée.",
+      'tts-engine': '',
+      'tts-language': 'fr_FR',
+      volume: '0.35',
+      ensure: true,
+    };
+  }
+
+  _applyFields(fields) {
+    const root = this.shadowRoot;
+    for (const [id, value] of Object.entries(fields || {})) {
+      const el = root.getElementById(id);
+      if (!el) continue;
+      if (el.type === 'checkbox') el.checked = Boolean(value);
+      else el.value = value ?? '';
+    }
+  }
+
+  _scheduleSave() {
+    clearTimeout(this._saveTimer);
+    this._saveTimer = setTimeout(() => this._saveState(), 300);
+  }
+
+  _saveState() {
+    if (!this._built) return;
+    const root = this.shadowRoot;
+    const $ = (id) => root.getElementById(id);
+    const state = {
+      nodes: this._nodes,
+      fields: {
+        anchor: $('anchor').value,
+        duration: $('duration').value,
+        width: $('width').value,
+        level: $('level').value,
+        'sound-file': $('sound-file').value,
+        'tts-text': $('tts-text').value,
+        'tts-engine': $('tts-engine').value,
+        'tts-language': $('tts-language').value,
+        volume: $('volume').value,
+        ensure: $('ensure').checked,
+      },
+      soundMode: this._soundMode,
+      mode: this._mode,
+      json: this._jsonEl.value,
+    };
+    try {
+      localStorage.setItem(PANEL_STORE_KEY, JSON.stringify(state));
+    } catch (err) { /* stockage indisponible ou plein */ }
+    this._setSaveNote('Modifications enregistrées.');
+  }
+
+  _restore() {
+    let state = null;
+    try {
+      state = JSON.parse(localStorage.getItem(PANEL_STORE_KEY) || 'null');
+    } catch (err) {
+      state = null;
+    }
+    if (!state || typeof state !== 'object') return;
+    const root = this.shadowRoot;
+    if (Array.isArray(state.nodes)) this._nodes = state.nodes;
+    this._applyFields({ ...this._defaultFields(), ...(state.fields || {}) });
+    if (state.soundMode) {
+      this._soundMode = String(state.soundMode);
+      root.querySelectorAll('#sound-tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === this._soundMode));
+      root.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('active', p.dataset.panel === this._soundMode));
+    }
+    if (typeof state.json === 'string') this._jsonEl.value = state.json;
+    if (state.mode === 'json') {
+      this._mode = 'json';
+      root.querySelectorAll('#mode-tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.mode === 'json'));
+      root.getElementById('simple-panel').classList.remove('active');
+      root.getElementById('json-panel').classList.add('active');
+      this._renderJson();
+    } else {
+      this._onSimpleChange();
+    }
+    this._setSaveNote('Chargé depuis la sauvegarde.');
+  }
+
   _reset() {
     const root = this.shadowRoot;
     const $ = (id) => root.getElementById(id);
-    $('anchor').value = 'top-right';
-    $('duration').value = 20;
-    $('width').value = 900;
-    $('level').value = 'base';
+    this._applyFields(this._defaultFields());
+    $('node-type').value = 'text';
     this._soundMode = 'none';
     this._nodes = this._defaultNodes();
+    this._mode = 'simple';
+    $('json').value = '';
+    $('json-error').textContent = '';
+    root.querySelectorAll('#mode-tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.mode === 'simple'));
+    $('simple-panel').classList.add('active');
+    $('json-panel').classList.remove('active');
     root.querySelectorAll('#sound-tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === 'none'));
     root.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('active', p.dataset.panel === 'none'));
     this._renderNodes();
+    try {
+      localStorage.removeItem(PANEL_STORE_KEY);
+    } catch (err) { /* ignore */ }
     this._onSimpleChange();
+    this._setSaveNote('Remis au défaut.');
   }
 
   // ---- TVs ----------------------------------------------------------------
@@ -1193,6 +1303,8 @@ class TizenNotifierPanel extends HTMLElement {
     return [
       { type: 'text', text: "Porte d'entrée", x: 40, y: 26, w: width - 80, size: 30, color: '#73bfff', bold: true },
       { type: 'text', name: 'message', text: "Quelqu'un sonne à la porte.", x: 40, y: 86, w: width - 80, h: 114, size: 36, color: '#ffffff', multiline: true, ellipsis: true },
+      { type: 'button', label: 'Déverrouiller', action: 'unlock', x: 40, y: 210, w: 250, h: 70, size: 28, color: '#ffffff', bg: '#2a2a33', radius: 35, focus_bg: '#2f7fd6', focus_scale: 1.06 },
+      { type: 'button', label: 'Ignorer', action: 'ignore', x: 310, y: 210, w: 250, h: 70, size: 28, color: '#ffffff', bg: '#2a2a33', radius: 35, focus_bg: '#2f7fd6', focus_scale: 1.06 },
     ];
   }
 
@@ -1257,14 +1369,14 @@ class TizenNotifierPanel extends HTMLElement {
           <button class="btn icon danger ghost" type="button" data-act="remove" data-i="${index}" title="Supprimer">✕</button>
         </div>
         ${mainFields.length ? `<div class="node-main">${mainFields.join('')}</div>` : ''}
-        ${fields.length || checks.length ? `<details class="node-attrs">
+        <details class="node-attrs">
           <summary>Attributs du type</summary>
-          <div class="node-grid">
+          <div class="pos-grid">${pos}</div>
+          ${fields.length || checks.length ? `<div class="node-grid">
             ${fields.join('')}
             ${checks.length ? `<div class="node-checks">${checks.join('')}</div>` : ''}
-          </div>
-        </details>` : ''}
-        <div class="pos-grid">${pos}</div>`;
+          </div>` : ''}
+        </details>`;
       container.appendChild(card);
     });
     container.querySelectorAll('[data-k]').forEach((input) => {
@@ -1453,10 +1565,12 @@ class TizenNotifierPanel extends HTMLElement {
     this.shadowRoot.getElementById('preview-note').textContent =
       `durée ${payload.duration > 0 ? payload.duration + ' s' : 'sans limite'} · ${payload.w}×${payload.h}`;
     this._renderPreviewTemplates(payload);
+    this._scheduleSave();
   }
 
   _renderJson() {
     this._payloadEl.textContent = this._jsonEl.value;
+    this._scheduleSave();
     let payload;
     try {
       payload = JSON.parse(this._jsonEl.value);
@@ -1478,6 +1592,7 @@ class TizenNotifierPanel extends HTMLElement {
     this.shadowRoot.getElementById('preview-note').textContent =
       `durée ${num(payload.duration, 10) > 0 ? payload.duration + ' s' : 'sans limite'} · ${w}×${h}`;
     this._renderPreviewTemplates(payload);
+    this._scheduleSave();
   }
 
   // ---- templates -----------------------------------------------------------
