@@ -604,6 +604,23 @@ const NODE_TYPES = {
       { k: 'stats', label: 'Journaliser les statistiques', type: 'checkbox' },
     ],
   },
+  button: {
+    label: 'Bouton',
+    make: () => ({
+      x: 40, w: 250, h: 70, label: 'Bouton', action: 'action', size: 28, color: '#ffffff',
+      bg: '#2a2a33', radius: 35, focus_bg: '#2f7fd6', focus_scale: 1.06,
+    }),
+    fields: [
+      { k: 'label', label: 'Libellé', type: 'text', placeholder: 'Bouton', local: true },
+      { k: 'action', label: 'Action (id du callback)', type: 'text', placeholder: 'unlock', local: true },
+      { k: 'size', label: 'Taille du texte (pt)', type: 'number', placeholder: '28', local: true },
+      { k: 'color', label: 'Couleur du texte', type: 'text', placeholder: '#ffffff', local: true },
+      { k: 'bg', label: 'Fond', type: 'text', placeholder: '#2a2a33', local: true },
+      { k: 'radius', label: 'Arrondi (px)', type: 'number', placeholder: 'h/2', local: true },
+      { k: 'focus_bg', label: 'Fond sélectionné', type: 'text', placeholder: '#2f7fd6', local: true },
+      { k: 'focus_scale', label: 'Agrandissement sélection', type: 'number', step: 0.01, placeholder: '1.06', local: true },
+    ],
+  },
   nui: {
     label: 'NUI brut',
     make: (width) => ({
@@ -719,8 +736,15 @@ class TizenNotifierPanel extends HTMLElement {
       .node-head { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
       .node-type { font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#93c5fd; background:#1c2a3f; border:1px solid #2c4a73; border-radius:999px; padding:3px 9px; }
       .node-head .spacer { flex:1; }
+      .node-head label.field { flex:1; margin-bottom:0; min-width:0; }
       .node-head .btn.icon { padding:3px 8px; font-size:12px; line-height:1.2; }
       .node-head .btn.icon:disabled { opacity:.35; cursor:default; }
+      .node-attrs { border-top:1px solid #2c313c; margin-top:8px; padding-top:8px; }
+      .node-attrs > summary { cursor:pointer; font-size:12px; color:#98a0b0; user-select:none; list-style:none; display:flex; align-items:center; gap:6px; }
+      .node-attrs > summary::-webkit-details-marker { display:none; }
+      .node-attrs > summary::before { content:'▸'; font-size:11px; }
+      .node-attrs[open] > summary::before { content:'▾'; }
+      .node-attrs .node-grid { margin-top:8px; }
       .node-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px 10px; }
       .node-grid .wide { grid-column:1 / -1; }
       .node-grid label.field { margin-bottom:0; }
@@ -827,6 +851,7 @@ class TizenNotifierPanel extends HTMLElement {
                 <option value="progress">Progression</option>
                 <option value="video">Vidéo</option>
                 <option value="mjpeg">MJPEG</option>
+                <option value="button">Bouton</option>
                 <option value="nui">NUI brut</option>
               </select>
               <button class="btn small" id="add-node" type="button">+ Ajouter le nœud</button>
@@ -1258,10 +1283,11 @@ class TizenNotifierPanel extends HTMLElement {
       const card = document.createElement('div');
       card.className = 'node-card';
       const checks = [];
-      const fields = [this._fieldHtml(node, index, { k: 'name', label: 'Nom (/update)', type: 'text', placeholder: 'optionnel' })];
+      const fields = [];
       for (const f of spec.fields) {
         (f.type === 'checkbox' ? checks : fields).push(this._fieldHtml(node, index, f));
       }
+      const nameField = this._fieldHtml(node, index, { k: 'name', label: '', type: 'text', placeholder: 'Nom (/update)' });
       const pos = [
         { k: 'x', label: 'x', type: 'number', placeholder: '0' },
         { k: 'y', label: 'y', type: 'number', placeholder: '0' },
@@ -1271,15 +1297,18 @@ class TizenNotifierPanel extends HTMLElement {
       card.innerHTML = `
         <div class="node-head">
           <span class="node-type">${escapeHtml(spec.label)}</span>
-          <span class="spacer"></span>
+          ${nameField}
           <button class="btn icon ghost" type="button" data-act="up" data-i="${index}" title="Monter"${index === 0 ? ' disabled' : ''}>↑</button>
           <button class="btn icon ghost" type="button" data-act="down" data-i="${index}" title="Descendre"${index === this._nodes.length - 1 ? ' disabled' : ''}>↓</button>
           <button class="btn icon danger ghost" type="button" data-act="remove" data-i="${index}" title="Supprimer">✕</button>
         </div>
-        <div class="node-grid">
-          ${fields.join('')}
-          ${checks.length ? `<div class="node-checks">${checks.join('')}</div>` : ''}
-        </div>
+        <details class="node-attrs">
+          <summary>Attributs du type</summary>
+          <div class="node-grid">
+            ${fields.join('')}
+            ${checks.length ? `<div class="node-checks">${checks.join('')}</div>` : ''}
+          </div>
+        </details>
         <div class="pos-grid">${pos}</div>`;
       container.appendChild(card);
     });
@@ -1315,6 +1344,32 @@ class TizenNotifierPanel extends HTMLElement {
     }
     const name = String(node.name ?? '').trim();
     if (name) out.name = name;
+    if (node.type === 'button') {
+      out.type = 'box';
+      const label = String(node.label ?? '').trim() || 'Bouton';
+      const action = String(node.action ?? '').trim() || label.toLowerCase().replace(/\s+/g, '_');
+      const w = Math.max(1, num(node.w, 250));
+      const h = Math.max(1, num(node.h, 70));
+      out.action = action;
+      out.x = num(node.x, 0);
+      out.y = num(node.y, 0);
+      out.w = w;
+      out.h = h;
+      out.bg = String(node.bg ?? '').trim() || '#2a2a33';
+      const radiusText = String(node.radius ?? '').trim();
+      out.radius = radiusText !== '' && Number.isFinite(Number(radiusText))
+        ? Number(radiusText)
+        : Math.round(h / 2);
+      out.focus = { bg: String(node.focus_bg ?? '').trim() || '#2f7fd6' };
+      const scaleText = String(node.focus_scale ?? '').trim();
+      if (scaleText !== '' && Number.isFinite(Number(scaleText))) out.focus.scale = Number(scaleText);
+      out.children = [{
+        type: 'text', x: 0, y: 0, w, h, text: label,
+        size: num(node.size, 28), color: String(node.color ?? '').trim() || '#ffffff',
+        align: 'center', valign: 'center',
+      }];
+      return out;
+    }
     for (const key of ['x', 'y', 'w', 'h']) {
       const raw = node[key];
       if (raw === '' || raw === null || raw === undefined) continue;
