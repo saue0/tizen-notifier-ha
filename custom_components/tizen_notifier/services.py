@@ -171,6 +171,29 @@ async def _tts_url(
     return url
 
 
+async def _attach_sound(
+    hass: HomeAssistant, ha_url: str, request: dict[str, Any], data: dict[str, Any]
+) -> None:
+    """Add `sound` from the tts/sound/volume fields when the request has none."""
+    if request.get("sound"):
+        return
+    tts_text = str(data.get("tts") or "").strip()
+    sound = data.get("sound")
+    if tts_text:
+        src = await _tts_url(hass, ha_url, tts_text, data)
+        # Speech needs full scale by default (the 0.35 default is for chimes/tones).
+        volume = float(data.get("volume", 1.0))
+        volume = min(max(volume, 0.0), 1.0)
+        request["sound"] = {"src": src, "volume": volume**3}
+    elif sound:
+        src = str(sound)
+        if src.startswith("/"):
+            src = f"{ha_url}{src}"
+        volume = float(data.get("volume", DEFAULT_VOLUME))
+        volume = min(max(volume, 0.0), 1.0)
+        request["sound"] = {"src": src, "volume": volume**3}
+
+
 async def build_notify_payload(
     hass: HomeAssistant, runtime: TizenNotifierRuntime, data: dict[str, Any]
 ) -> dict[str, Any]:
@@ -180,7 +203,9 @@ async def build_notify_payload(
 
     payload = data.get("payload")
     if payload:
-        return dict(payload)
+        request = dict(payload)
+        await _attach_sound(hass, ha_url, request, data)
+        return request
 
     source = str(data.get("image") or "")
     if source.startswith("camera."):
@@ -342,22 +367,7 @@ async def build_notify_payload(
         if data.get("data") is None:
             request["data"] = {"entry_id": entry.entry_id}
 
-    tts_text = str(data.get("tts") or "").strip()
-    sound = data.get("sound")
-    if tts_text:
-        src = await _tts_url(hass, ha_url, tts_text, data)
-        # Speech needs full scale by default (the 0.35 default is for chimes/tones).
-        volume = float(data.get("volume", 1.0))
-        volume = min(max(volume, 0.0), 1.0)
-        request["sound"] = {"src": src, "volume": volume**3}
-    elif sound:
-        src = str(sound)
-        if src.startswith("/"):
-            src = f"{ha_url}{src}"
-        volume = float(data.get("volume", DEFAULT_VOLUME))
-        volume = min(max(volume, 0.0), 1.0)
-        request["sound"] = {"src": src, "volume": volume**3}
-
+    await _attach_sound(hass, ha_url, request, data)
     return request
 
 

@@ -56,7 +56,7 @@ function markupToHtml(text) {
   html = html.replace(/&lt;color value=(['"])(.*?)\1\s*&gt;/gi, (_, _q, color) =>
     `<span style="color:${parseColor(color, 'inherit')}">`);
   html = html.replace(/&lt;\/color\s*&gt;/gi, '</span>');
-  return html.replace(/\n/g, '<br>').replace(/\r?\n/g, '<br>');
+  return html.replace(/\r\n?/g, '\n').replace(/\n/g, '<br>');
 }
 
 function fontPx(node) {
@@ -506,6 +506,117 @@ function captureBase(el) {
   };
 }
 
+// ---- node editor definitions ----------------------------------------------
+
+// Each entry: label, default values (make(width)) and form fields.
+// Field types: text, number, textarea, select, checkbox, json. `local` fields are
+// only used to build another property (gradient, nui class, props).
+const NODE_TYPES = {
+  text: {
+    label: 'Texte',
+    make: (width) => ({
+      x: 40, w: Math.max(200, width - 80), text: 'Nouveau texte', size: 28, color: '#ffffff',
+    }),
+    fields: [
+      { k: 'text', label: 'Texte', type: 'textarea', wide: true },
+      { k: 'size', label: 'Taille (pt)', type: 'number', placeholder: '28' },
+      { k: 'color', label: 'Couleur', type: 'text', placeholder: '#ffffff' },
+      { k: 'align', label: 'Alignement', type: 'select', options: [['', 'Défaut'], ['left', 'Gauche'], ['center', 'Centre'], ['right', 'Droite']] },
+      { k: 'valign', label: 'Alignement vertical', type: 'select', options: [['', 'Défaut'], ['top', 'Haut'], ['center', 'Centre'], ['bottom', 'Bas']] },
+      { k: 'line_spacing', label: 'Interligne (px)', type: 'number' },
+      { k: 'font', label: 'Police', type: 'text', placeholder: 'Roboto' },
+      { k: 'bold', label: 'Gras', type: 'checkbox' },
+      { k: 'multiline', label: 'Retour à la ligne', type: 'checkbox' },
+      { k: 'ellipsis', label: 'Ellipse (…)', type: 'checkbox' },
+      { k: 'markup', label: 'Balisage <color>', type: 'checkbox' },
+    ],
+  },
+  box: {
+    label: 'Boîte',
+    make: (width) => ({
+      x: 40, w: Math.max(200, width - 80), h: 140, bg: '#1b1e25f0', radius: 16,
+    }),
+    fields: [
+      { k: 'bg', label: 'Fond', type: 'text', placeholder: '#1b1e25f0' },
+      { k: 'radius', label: 'Arrondi (px)', type: 'number' },
+      { k: 'opacity', label: 'Opacité (0–1)', type: 'number', step: 0.05 },
+      { k: 'grad1', label: 'Dégradé : couleur 1', type: 'text', placeholder: '#1b3a6bf5', local: true },
+      { k: 'grad2', label: 'Dégradé : couleur 2', type: 'text', placeholder: '#0d0d12f5', local: true },
+      { k: 'grad_angle', label: 'Dégradé : angle', type: 'number', placeholder: '90', local: true },
+    ],
+  },
+  image: {
+    label: 'Image',
+    make: () => ({ x: 40, w: 320, h: 180, src: '', fit: 'cover', radius: 16 }),
+    fields: [
+      { k: 'src', label: 'Source (caméra, /local/…, URL, data:)', type: 'text', placeholder: 'camera.portail', wide: true },
+      { k: 'fit', label: 'Ajustement', type: 'select', options: [['', 'Défaut (contain)'], ['contain', 'contain'], ['cover', 'cover'], ['fill', 'fill'], ['width', 'width'], ['height', 'height']] },
+      { k: 'radius', label: 'Arrondi (px)', type: 'number' },
+      { k: 'refresh_ms', label: 'Rafraîchissement (ms)', type: 'number', placeholder: '0' },
+    ],
+  },
+  gif: {
+    label: 'GIF',
+    make: () => ({ x: 40, w: 120, h: 120, src: '' }),
+    fields: [
+      { k: 'src', label: 'Source (URL ou data:image/gif)', type: 'text', wide: true },
+    ],
+  },
+  lottie: {
+    label: 'Lottie',
+    make: () => ({ x: 40, w: 160, h: 160, src: '', loop: -1 }),
+    fields: [
+      { k: 'src', label: 'Source (URL .json ou data:application/json)', type: 'text', wide: true },
+      { k: 'loop', label: 'Boucles (-1 = toujours)', type: 'number', placeholder: '-1' },
+    ],
+  },
+  progress: {
+    label: 'Progression',
+    make: (width) => ({
+      x: 40, w: Math.max(200, width - 80), h: 8, radius: 4, bg: '#ffffff22', color: '#73bfff',
+    }),
+    fields: [
+      { k: 'bg', label: 'Fond', type: 'text', placeholder: '#ffffff22' },
+      { k: 'color', label: 'Barre', type: 'text', placeholder: '#73bfff' },
+      { k: 'radius', label: 'Arrondi (px)', type: 'number' },
+      { k: 'ms', label: 'Durée (ms)', type: 'number', placeholder: 'durée du message' },
+      { k: 'reverse', label: 'Remplir au lieu de vider', type: 'checkbox' },
+    ],
+  },
+  video: {
+    label: 'Vidéo',
+    make: () => ({ x: 40, w: 640, h: 360, src: '', start: 0, volume: 1 }),
+    fields: [
+      { k: 'src', label: 'Source (relais, URL ou rtsp)', type: 'text', wide: true },
+      { k: 'start', label: 'Début (s)', type: 'number', placeholder: '0' },
+      { k: 'volume', label: 'Volume (0–1)', type: 'number', step: 0.05, placeholder: '1' },
+      { k: 'quality', label: 'Qualité JPEG (10–100)', type: 'number', placeholder: '80' },
+      { k: 'mute', label: 'Muet', type: 'checkbox' },
+    ],
+  },
+  mjpeg: {
+    label: 'MJPEG',
+    make: () => ({ x: 40, w: 640, h: 268, src: '', volume: 1 }),
+    fields: [
+      { k: 'src', label: 'Source (flux MJPEG autorisé)', type: 'text', wide: true },
+      { k: 'volume', label: 'Volume (0–1)', type: 'number', step: 0.05, placeholder: '1' },
+      { k: 'sync_trim_ms', label: 'Décalage image/son (ms)', type: 'number' },
+      { k: 'stats', label: 'Journaliser les statistiques', type: 'checkbox' },
+    ],
+  },
+  nui: {
+    label: 'NUI brut',
+    make: (width) => ({
+      x: 40, w: Math.max(200, width - 80), h: 60, nui_class: 'TextLabel',
+      props: '{\n  "Text": "Texte",\n  "PointSize": 24,\n  "TextColor": "#ffffff"\n}',
+    }),
+    fields: [
+      { k: 'nui_class', label: 'Classe Tizen.NUI', type: 'text', placeholder: 'TextLabel', local: true },
+      { k: 'props', label: 'props (JSON)', type: 'json', wide: true },
+    ],
+  },
+};
+
 // ---- custom element --------------------------------------------------------
 
 class TizenNotifierPanel extends HTMLElement {
@@ -522,6 +633,7 @@ class TizenNotifierPanel extends HTMLElement {
       { label: 'Déverrouiller', id: 'unlock' },
       { label: 'Ignorer', id: 'ignore' },
     ];
+    this._nodes = this._defaultNodes();
     this._renderAnimations = [];
     this._renderLotties = [];
     this._previewButtons = [];
@@ -535,6 +647,7 @@ class TizenNotifierPanel extends HTMLElement {
     this.shadowRoot.innerHTML = `${this._styles()}${this._template()}`;
     this._bind();
     this._renderButtons();
+    this._renderNodes();
     this._fit();
     this._resizeObserver = new ResizeObserver(() => this._fit());
     this._resizeObserver.observe(this._wrap);
@@ -599,6 +712,25 @@ class TizenNotifierPanel extends HTMLElement {
       .button-row { display:grid; grid-template-columns:1fr 1fr auto; gap:8px; align-items:center; margin-bottom:8px; }
       .button-row:last-child { margin-bottom:0; }
       .button-row input { margin-top:0; }
+      .node-add { display:flex; gap:8px; margin-bottom:12px; }
+      .node-add select { margin-top:0; flex:1; }
+      .node-card { background:#15181e; border:1px solid #2c313c; border-radius:10px; padding:10px 12px 12px; margin-bottom:10px; }
+      .node-card:last-child { margin-bottom:0; }
+      .node-head { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+      .node-type { font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#93c5fd; background:#1c2a3f; border:1px solid #2c4a73; border-radius:999px; padding:3px 9px; }
+      .node-head .spacer { flex:1; }
+      .node-head .btn.icon { padding:3px 8px; font-size:12px; line-height:1.2; }
+      .node-head .btn.icon:disabled { opacity:.35; cursor:default; }
+      .node-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px 10px; }
+      .node-grid .wide { grid-column:1 / -1; }
+      .node-grid label.field { margin-bottom:0; }
+      .node-grid textarea { min-height:44px; }
+      .node-checks { display:flex; flex-wrap:wrap; gap:6px 12px; grid-column:1 / -1; padding-top:2px; }
+      .node-check { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#c7cfdd; cursor:pointer; user-select:none; }
+      .node-check input { accent-color:#3b82f6; width:15px; height:15px; margin:0; cursor:pointer; }
+      .pos-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px 10px; margin-top:8px; }
+      .pos-grid label.field { margin-bottom:0; }
+      .node-empty { color:#98a0b0; font-size:12px; margin:0 0 8px; }
       .tabs { display:flex; gap:6px; margin-bottom:12px; }
       .tab { flex:1; text-align:center; padding:8px 6px; border-radius:8px; border:1px solid #2c313c; background:#15181e; color:#98a0b0; cursor:pointer; font-size:13px; user-select:none; }
       .tab.active { background:#223554; border-color:#3b6cb5; color:#dbeafe; }
@@ -685,18 +817,22 @@ class TizenNotifierPanel extends HTMLElement {
           </section>
           <section class="card">
             <h2>Contenu</h2>
-            <label class="field">Titre
-              <input id="title" type="text" value="Porte d'entrée">
-            </label>
-            <label class="field">Message
-              <textarea id="message">Quelqu'un sonne à la porte.</textarea>
-            </label>
-            <label class="field">Image (entité caméra, /local/... ou URL)
-              <input id="image" type="text" placeholder="camera.portail">
-            </label>
-            <div class="inline">
-              <input type="checkbox" id="markup"><label for="markup">Autoriser le balisage dans le texte</label>
+            <div class="node-add">
+              <select id="node-type" title="Type de nœud">
+                <option value="text">Texte</option>
+                <option value="box">Boîte</option>
+                <option value="image">Image</option>
+                <option value="gif">GIF</option>
+                <option value="lottie">Lottie</option>
+                <option value="progress">Progression</option>
+                <option value="video">Vidéo</option>
+                <option value="mjpeg">MJPEG</option>
+                <option value="nui">NUI brut</option>
+              </select>
+              <button class="btn small" id="add-node" type="button">+ Ajouter le nœud</button>
             </div>
+            <p class="node-empty" id="node-empty">Aucun nœud. Ajoutez-en un pour remplir le message.</p>
+            <div id="node-rows"></div>
           </section>
           <section class="card">
             <h2>Boutons</h2>
@@ -836,7 +972,7 @@ class TizenNotifierPanel extends HTMLElement {
       this._onSimpleChange();
     });
 
-    const simpleIds = ['title', 'message', 'image', 'anchor', 'duration', 'width', 'level', 'markup',
+    const simpleIds = ['anchor', 'duration', 'width', 'level',
       'volume', 'tts-text', 'tts-engine', 'tts-language', 'sound-file'];
     simpleIds.forEach((id) => {
       $(id).addEventListener('input', () => this._onSimpleChange());
@@ -846,6 +982,35 @@ class TizenNotifierPanel extends HTMLElement {
     root.getElementById('add-button').addEventListener('click', () => {
       this._buttons.push({ label: 'Nouveau bouton', id: 'action_' + (this._buttons.length + 1) });
       this._renderButtons();
+      this._onSimpleChange();
+    });
+
+    root.getElementById('add-node').addEventListener('click', () => {
+      const type = root.getElementById('node-type').value;
+      const spec = NODE_TYPES[type] || NODE_TYPES.text;
+      const node = spec.make(this._simpleValues().width);
+      node.y = this._nextNodeY();
+      this._nodes.push(node);
+      this._renderNodes();
+      this._onSimpleChange();
+    });
+
+    root.getElementById('node-rows').addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-act]');
+      if (!btn) return;
+      const i = Number(btn.dataset.i);
+      if (btn.dataset.act === 'up' && i > 0) {
+        const [moved] = this._nodes.splice(i, 1);
+        this._nodes.splice(i - 1, 0, moved);
+      } else if (btn.dataset.act === 'down' && i < this._nodes.length - 1) {
+        const [moved] = this._nodes.splice(i, 1);
+        this._nodes.splice(i + 1, 0, moved);
+      } else if (btn.dataset.act === 'remove') {
+        this._nodes.splice(i, 1);
+      } else {
+        return;
+      }
+      this._renderNodes();
       this._onSimpleChange();
     });
 
@@ -911,22 +1076,20 @@ class TizenNotifierPanel extends HTMLElement {
   _reset() {
     const root = this.shadowRoot;
     const $ = (id) => root.getElementById(id);
-    $('title').value = "Porte d'entrée";
-    $('message').value = "Quelqu'un sonne à la porte.";
-    $('image').value = '';
     $('anchor').value = 'top-right';
     $('duration').value = 20;
     $('width').value = 900;
     $('level').value = 'base';
-    $('markup').checked = false;
     this._soundMode = 'none';
     this._buttons = [
       { label: 'Déverrouiller', id: 'unlock' },
       { label: 'Ignorer', id: 'ignore' },
     ];
+    this._nodes = this._defaultNodes();
     root.querySelectorAll('#sound-tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === 'none'));
     root.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('active', p.dataset.panel === 'none'));
     this._renderButtons();
+    this._renderNodes();
     this._onSimpleChange();
   }
 
@@ -1023,14 +1186,10 @@ class TizenNotifierPanel extends HTMLElement {
     const root = this.shadowRoot;
     const $ = (id) => root.getElementById(id);
     return {
-      title: $('title').value,
-      message: $('message').value,
-      image: $('image').value.trim(),
       anchor: $('anchor').value,
       duration: Number($('duration').value || 0),
       width: clamp(Math.round(Number($('width').value || 900)), 200, 1920),
       level: $('level').value,
-      markup: $('markup').checked,
       buttons: this._buttons.map((b) => ({ id: b.id, label: b.label })),
       soundMode: this._soundMode,
       soundFile: $('sound-file').value.trim(),
@@ -1054,48 +1213,207 @@ class TizenNotifierPanel extends HTMLElement {
     return src;
   }
 
-  // Mirror of services.py build_notify_payload, so the preview matches the TV card.
+  _defaultNodes() {
+    const width = 900;
+    return [
+      { type: 'text', text: "Porte d'entrée", x: 40, y: 26, w: width - 80, size: 30, color: '#73bfff', bold: true },
+      { type: 'text', name: 'message', text: "Quelqu'un sonne à la porte.", x: 40, y: 86, w: width - 80, h: 114, size: 36, color: '#ffffff', multiline: true, ellipsis: true },
+    ];
+  }
+
+  // ---- node editor ---------------------------------------------------------
+
+  _fieldHtml(node, index, f) {
+    const id = `n${index}-${f.k}`;
+    const value = node[f.k];
+    const label = escapeHtml(f.label);
+    if (f.type === 'checkbox') {
+      return `<label class="node-check" for="${id}"><input type="checkbox" id="${id}" data-i="${index}" data-k="${f.k}"${value ? ' checked' : ''}><span>${label}</span></label>`;
+    }
+    if (f.type === 'select') {
+      const opts = (f.options || []).map(([v, text]) => {
+        const val = escapeHtml(v);
+        return `<option value="${val}"${String(value ?? '') === v ? ' selected' : ''}>${escapeHtml(text)}</option>`;
+      }).join('');
+      return `<label class="field" for="${id}">${label}<select id="${id}" data-i="${index}" data-k="${f.k}">${opts}</select></label>`;
+    }
+    if (f.type === 'textarea' || f.type === 'json') {
+      const ph = f.placeholder ? ` placeholder="${escapeHtml(f.placeholder)}"` : '';
+      return `<label class="field wide" for="${id}">${label}<textarea id="${id}" data-i="${index}" data-k="${f.k}" rows="2" spellcheck="false"${ph}>${escapeHtml(value ?? '')}</textarea></label>`;
+    }
+    const type = f.type === 'number' ? 'number' : 'text';
+    const step = f.step ? ` step="${f.step}"` : '';
+    const ph = f.placeholder ? ` placeholder="${escapeHtml(f.placeholder)}"` : '';
+    return `<label class="field" for="${id}">${label}<input id="${id}" type="${type}"${step} data-i="${index}" data-k="${f.k}" value="${escapeHtml(value ?? '')}"${ph}></label>`;
+  }
+
+  _renderNodes() {
+    const container = this.shadowRoot && this.shadowRoot.getElementById('node-rows');
+    if (!container) return;
+    const empty = this.shadowRoot.getElementById('node-empty');
+    if (empty) empty.style.display = this._nodes.length ? 'none' : '';
+    container.innerHTML = '';
+    this._nodes.forEach((node, index) => {
+      const spec = NODE_TYPES[node.type] || NODE_TYPES.text;
+      const card = document.createElement('div');
+      card.className = 'node-card';
+      const checks = [];
+      const fields = [this._fieldHtml(node, index, { k: 'name', label: 'Nom (/update)', type: 'text', placeholder: 'optionnel' })];
+      for (const f of spec.fields) {
+        (f.type === 'checkbox' ? checks : fields).push(this._fieldHtml(node, index, f));
+      }
+      const pos = [
+        { k: 'x', label: 'x', type: 'number', placeholder: '0' },
+        { k: 'y', label: 'y', type: 'number', placeholder: '0' },
+        { k: 'w', label: 'w', type: 'number', placeholder: 'auto' },
+        { k: 'h', label: 'h', type: 'number', placeholder: 'auto' },
+      ].map((f) => this._fieldHtml(node, index, f)).join('');
+      card.innerHTML = `
+        <div class="node-head">
+          <span class="node-type">${escapeHtml(spec.label)}</span>
+          <span class="spacer"></span>
+          <button class="btn icon ghost" type="button" data-act="up" data-i="${index}" title="Monter"${index === 0 ? ' disabled' : ''}>↑</button>
+          <button class="btn icon ghost" type="button" data-act="down" data-i="${index}" title="Descendre"${index === this._nodes.length - 1 ? ' disabled' : ''}>↓</button>
+          <button class="btn icon danger ghost" type="button" data-act="remove" data-i="${index}" title="Supprimer">✕</button>
+        </div>
+        <div class="node-grid">
+          ${fields.join('')}
+          ${checks.length ? `<div class="node-checks">${checks.join('')}</div>` : ''}
+        </div>
+        <div class="pos-grid">${pos}</div>`;
+      container.appendChild(card);
+    });
+    container.querySelectorAll('[data-k]').forEach((input) => {
+      const handler = () => {
+        const node = this._nodes[Number(input.dataset.i)];
+        if (!node) return;
+        node[input.dataset.k] = input.type === 'checkbox' ? input.checked : input.value;
+        if (input.dataset.k === 'props') {
+          try {
+            JSON.parse(input.value || '{}');
+            input.style.borderColor = '';
+          } catch (err) {
+            input.style.borderColor = '#b91c1c';
+          }
+        }
+        this._onSimpleChange();
+      };
+      input.addEventListener('input', handler);
+      input.addEventListener('change', handler);
+    });
+  }
+
+  // Mirror of usage.md: turn the node editor state into a /notify node.
+  _nodeToPayload(node) {
+    const spec = NODE_TYPES[node.type] || NODE_TYPES.text;
+    const out = {};
+    if (node.type === 'nui') {
+      const cls = String(node.nui_class || '').trim() || 'TextLabel';
+      out.type = `nui:${cls}`;
+    } else {
+      out.type = node.type || 'box';
+    }
+    const name = String(node.name ?? '').trim();
+    if (name) out.name = name;
+    for (const key of ['x', 'y', 'w', 'h']) {
+      const raw = node[key];
+      if (raw === '' || raw === null || raw === undefined) continue;
+      const value = Number(raw);
+      if (Number.isFinite(value)) out[key] = value;
+    }
+    for (const f of spec.fields) {
+      if (f.local) continue;
+      const raw = node[f.k];
+      if (f.type === 'checkbox') {
+        if (raw) out[f.k] = true;
+        continue;
+      }
+      if (f.type === 'json') {
+        const txt = String(raw ?? '').trim();
+        if (!txt) continue;
+        try {
+          out[f.k] = JSON.parse(txt);
+        } catch (err) { /* invalid JSON: skipped */ }
+        continue;
+      }
+      const txt = raw === null || raw === undefined ? '' : String(raw).trim();
+      if (!txt) continue;
+      if (f.type === 'number') {
+        const value = Number(txt);
+        if (Number.isFinite(value)) out[f.k] = value;
+      } else {
+        out[f.k] = txt;
+      }
+    }
+    if (node.type === 'box') {
+      const c1 = String(node.grad1 ?? '').trim();
+      const c2 = String(node.grad2 ?? '').trim();
+      if (c1 && c2) {
+        const gradient = { colors: [c1, c2] };
+        const angle = Number(node.grad_angle);
+        if (String(node.grad_angle ?? '').trim() !== '' && Number.isFinite(angle)) gradient.angle = angle;
+        out.gradient = gradient;
+        delete out.bg;
+      }
+    }
+    if (node.type === 'image' && typeof out.src === 'string' && out.src) {
+      out.src = this._imageUrlForPreview(out.src);
+    }
+    if (node.type === 'nui') {
+      const txt = String(node.props ?? '').trim();
+      if (txt) {
+        try {
+          out.props = JSON.parse(txt);
+        } catch (err) { /* invalid JSON: skipped */ }
+      }
+    }
+    return out;
+  }
+
+  _estimateHeight(node) {
+    if (node.h !== undefined && node.h !== null) return num(node.h, 0);
+    if (node.type !== 'text') return 0;
+    const sizePx = node.pixel_size !== undefined ? num(node.pixel_size, 26) : num(node.size, 28) * 1.333;
+    const w = num(node.w, 800);
+    const charsPerLine = Math.max(4, Math.floor(w / Math.max(1, sizePx * 0.55)));
+    let lines = 0;
+    for (const line of String(node.text ?? '').split(/\r?\n/)) {
+      lines += Math.max(1, Math.ceil(line.length / charsPerLine));
+    }
+    return Math.ceil(lines * sizePx * 1.3);
+  }
+
+  _nextNodeY() {
+    let bottom = 12;
+    for (const node of this._nodes) {
+      const payloadNode = this._nodeToPayload(node);
+      bottom = Math.max(bottom, num(payloadNode.y, 0) + this._estimateHeight(payloadNode));
+    }
+    return Math.round(bottom + 20);
+  }
+
+  // Build the full /notify request from the form. Sent as `payload`.
   _buildSimplePayload() {
     const v = this._simpleValues();
-    const source = v.image ? this._imageUrlForPreview(v.image) : '';
-    const hasImg = source.length > 0;
-    const duration = v.duration;
     const width = v.width;
-    const cardH = hasImg ? 230 : 200;
-    const tx = hasImg ? 370 : 40;
-    const tw = width - tx - 40;
-    const buttons = v.buttons.filter((b) => String(b.label || '').trim());
-    const height = cardH + (buttons.length ? 100 : 0);
-
     const children = [];
-    if (hasImg) {
-      children.push({
-        type: 'image', src: source, x: 20, y: 20, w: 320, h: cardH - 40, radius: 16, fit: 'cover',
-      });
+    let contentBottom = 0;
+    for (const raw of this._nodes) {
+      const node = this._nodeToPayload(raw);
+      children.push(node);
+      contentBottom = Math.max(contentBottom, num(node.y, 0) + this._estimateHeight(node));
     }
-    children.push({
-      type: 'text', x: tx, y: 26, w: tw, text: v.title || 'Home Assistant',
-      size: 30, bold: true, color: '#73bfff', ellipsis: true,
-    });
-    children.push({
-      type: 'text', name: 'message', x: tx, y: 86, w: tw, h: cardH - 86 - 36,
-      text: v.message || '', size: 36, color: '#ffffff',
-      multiline: true, ellipsis: true, markup: v.markup,
-    });
-    if (duration > 0 && !buttons.length) {
-      children.push({
-        type: 'progress', x: tx, y: cardH - 26, w: tw, h: 8, radius: 4,
-        bg: '#ffffff22', color: '#73bfff',
-      });
-    }
+    const buttons = v.buttons.filter((b) => String(b.label || '').trim());
     const count = buttons.length;
+    let buttonsBottom = 0;
     if (count) {
+      const by = children.length ? Math.round(contentBottom + 20) : 24;
       const bw = Math.floor((width - 80 - 20 * (count - 1)) / count);
       buttons.forEach((button, index) => {
         const label = String(button.label || '');
         const buttonId = String(button.id || label.toLowerCase().replace(/ /g, '_'));
         children.push({
-          type: 'box', action: buttonId, x: 40 + index * (bw + 20), y: cardH, w: bw, h: 70,
+          type: 'box', action: buttonId, x: 40 + index * (bw + 20), y: by, w: bw, h: 70,
           radius: 35, bg: '#2a2a33', focus: { bg: '#2f7fd6', scale: 1.06 },
           children: [{
             type: 'text', x: 0, y: 0, w: bw, h: 70, text: label, size: 28,
@@ -1103,10 +1421,12 @@ class TizenNotifierPanel extends HTMLElement {
           }],
         });
       });
+      buttonsBottom = by + 70;
     }
+    const height = Math.max(140, Math.ceil(Math.max(contentBottom, buttonsBottom) + 24));
 
-    const request = {
-      duration,
+    return {
+      duration: v.duration,
       w: width,
       h: height,
       anchor: v.anchor,
@@ -1119,27 +1439,11 @@ class TizenNotifierPanel extends HTMLElement {
         children,
       },
     };
-    return request;
   }
 
   _simpleServiceData() {
     const v = this._simpleValues();
-    const data = {
-      title: v.title,
-      message: v.message,
-      duration: v.duration,
-      anchor: v.anchor,
-      w: v.width,
-      level: v.level,
-      markup: v.markup,
-      ensure: v.ensure,
-    };
-    if (v.image) data.image = v.image;
-    if (v.buttons.some((b) => String(b.label || '').trim())) {
-      data.buttons = v.buttons
-        .filter((b) => String(b.label || '').trim())
-        .map((b) => ({ id: b.id || String(b.label).toLowerCase().replace(/ /g, '_'), label: b.label }));
-    }
+    const data = { payload: this._buildSimplePayload(), ensure: v.ensure };
     if (v.soundMode === 'file' && v.soundFile) {
       data.sound = v.soundFile;
       data.volume = clamp(v.volume, 0, 1);
