@@ -81,6 +81,9 @@ l'envoyer sur une TV.
   Lottie, `nui:TextLabel`, animations, focus des boutons, barre de progression).
 - **Envoyer sur la TV** appelle le service `tizen_notifier.notify` sur la TV choisie (le mode JSON
   passe par le champ `payload`).
+- **Modèles** : les `{{ ... }}` et `{% ... %}` des textes (formulaire et JSON) sont calculés par
+  Home Assistant, pour l'aperçu et pour l'envoi.
+
 
 Pour une TV fermée, l'option « Lancer l'app si elle est fermée » envoie `ensure: true` (la TV n'est
 jamais rallumée).
@@ -94,7 +97,8 @@ de la TV (`response_variable`).
 
 | Service | Rôle |
 |---|---|
-| `tizen_notifier.notify` | Affiche un message (carte prête à l'emploi ou `payload` complet) |
+| `tizen_notifier.notify` | Affiche un message (carte prête à l'emploi ou `payload` complet ; les modèles `{{ }}` sont calculés) |
+| `tizen_notifier.render` | Calcule un modèle et retourne le texte (`template`, `variables`) |
 | `tizen_notifier.dismiss` | Ferme un message (`id`) ou tous (`all: true`) |
 | `tizen_notifier.update` | Modifie des nœuds nommés d'un message affiché (`id`, `nodes`, `duration`) |
 | `tizen_notifier.dashboard_start` | Démarre un tableau de bord (`dashboard`, `view`, `options`) |

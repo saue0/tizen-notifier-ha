@@ -133,6 +133,21 @@ notify:
       selector:
         object:
 
+render:
+  name: Render template
+  description: Render a Home Assistant template and return the text (used by the panel preview).
+  fields:
+    template:
+      description: Template text, for example "{{ states('sensor.salon')"
+      required: true
+      selector:
+        text:
+          multiline: true
+    variables:
+      description: Optional template variables
+      selector:
+        object:
+
 dismiss:
   name: Dismiss
   description: Close one message by id, or all messages.

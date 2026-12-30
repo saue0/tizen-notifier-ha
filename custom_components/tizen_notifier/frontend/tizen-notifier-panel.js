@@ -56,7 +56,7 @@ function markupToHtml(text) {
   html = html.replace(/&lt;color value=(['"])(.*?)\1\s*&gt;/gi, (_, _q, color) =>
     `<span style="color:${parseColor(color, 'inherit')}">`);
   html = html.replace(/&lt;\/color\s*&gt;/gi, '</span>');
-  return html.replace(/\n/g, '<br>');
+  return html.replace(/\n/g, '<br>').replace(/\r?\n/g, '<br>');
 }
 
 function fontPx(node) {
@@ -344,7 +344,7 @@ function buildNode(rawNode, msg, parentW, parentH, ctx) {
     const lineHeightPx = px * lineHeightFactor;
 
     if (node.multiline) {
-      inner.style.whiteSpace = 'normal';
+      inner.style.whiteSpace = 'pre-wrap';
       inner.style.wordBreak = 'break-word';
       if (hasH && node.ellipsis !== false) {
         const lines = Math.max(1, Math.floor(h / lineHeightPx));
@@ -565,7 +565,7 @@ class TizenNotifierPanel extends HTMLElement {
 
   _styles() {
     return `<style>
-      :host { display:block; background:var(--primary-background-color,#111317); color:var(--primary-text-color,#e8ebf1); min-height:100vh; font-family:"Segoe UI",system-ui,sans-serif; font-size:14px; }
+      :host { display:block; background:#111317; color:#e8ebf1; min-height:100vh; font-family:"Segoe UI",system-ui,sans-serif; font-size:14px; }
       * { box-sizing:border-box; }
       .appbar { height:52px; display:flex; align-items:center; gap:14px; padding:0 18px; background:#0c0e12; border-bottom:1px solid #2c313c; color:#e8ebf1; }
       .home-icon { width:26px; height:26px; border-radius:6px; background:#3b82f6; display:grid; place-items:center; font-weight:700; font-size:13px; color:#fff; }
@@ -575,6 +575,9 @@ class TizenNotifierPanel extends HTMLElement {
       h1 { font-size:20px; margin:0; }
       .editor-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; gap:10px; }
       .editor-head select { width:auto; margin:0; }
+      .editor-head select.hidden { display:none; }
+      .tv-single { display:none; background:#15181e; border:1px solid #2c313c; border-radius:8px; color:#e8ebf1; padding:8px 12px; font-size:14px; white-space:nowrap; }
+      .tv-single.visible { display:inline-block; }
       .card { background:#1b1e25; border:1px solid #2c313c; border-radius:12px; padding:14px 16px; margin-bottom:12px; }
       .card h2 { margin:0 0 12px; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:#98a0b0; font-weight:600; }
       label.field { display:block; margin-bottom:10px; font-size:12px; color:#98a0b0; }
@@ -601,8 +604,9 @@ class TizenNotifierPanel extends HTMLElement {
       .tab.active { background:#223554; border-color:#3b6cb5; color:#dbeafe; }
       .tab-panel { display:none; }
       .tab-panel.active { display:block; }
-      .switch { display:flex; align-items:center; gap:7px; color:#98a0b0; font-size:13px; }
-      .switch input { accent-color:#3b82f6; width:15px; height:15px; margin:0; }
+      .switch { display:inline-flex; align-items:center; gap:7px; color:#c7cfdd; font-size:13px; padding:7px 10px; border:1px solid #2c313c; border-radius:8px; background:#1b1e25; cursor:pointer; user-select:none; }
+      .switch:hover { border-color:#3b6cb5; }
+      .switch input { accent-color:#3b82f6; width:16px; height:16px; margin:0; cursor:pointer; }
       .error { color:#fca5a5; font-size:12px; margin-top:8px; white-space:pre-wrap; }
       .status { color:#98a0b0; font-size:12px; margin-left:auto; align-self:center; }
       .preview { position:sticky; top:18px; }
@@ -641,6 +645,7 @@ class TizenNotifierPanel extends HTMLElement {
         <div class="editor-head">
           <h1>Nouveau message</h1>
           <select id="tv" title="TV cible"><option value="">Aucune TV</option></select>
+          <span id="tv-single" class="tv-single" title="TV cible"></span>
         </div>
         <div class="tabs" id="mode-tabs">
           <div class="tab active" data-mode="simple">Formulaire</div>
@@ -754,10 +759,10 @@ class TizenNotifierPanel extends HTMLElement {
         <div class="actions">
           <button class="btn primary" type="button" id="send">Envoyer sur la TV</button>
           <button class="btn ghost" type="button" id="reset">Réinitialiser</button>
-          <span class="switch" style="margin-left:6px;">
+          <label class="switch" title="Si l'application Tizen Notifier est fermée sur la TV, la lancer avant d'envoyer le message.">
             <input type="checkbox" id="ensure" checked>
             <span>Lancer l'app si elle est fermée</span>
-          </span>
+          </label>
           <span class="status" id="status"></span>
         </div>
       </main>
@@ -797,6 +802,7 @@ class TizenNotifierPanel extends HTMLElement {
     this._jsonError = $('json-error');
     this._statusEl = $('status');
     this._tvSelect = $('tv');
+    this._tvSingle = $('tv-single');
 
     this._tvSelect.addEventListener('change', () => {
       this._tvId = this._tvSelect.value;
@@ -966,7 +972,7 @@ class TizenNotifierPanel extends HTMLElement {
         if (hass.entities && hass.devices) {
           const ent = hass.entities[entityId];
           const dev = ent && ent.device_id && hass.devices[ent.device_id];
-          if (dev && dev.name) name = dev.name;
+          if (dev && (dev.name_by_user || dev.name)) name = dev.name_by_user || dev.name;
         }
       } catch (err) { /* ignore */ }
       if (!name) {
@@ -985,13 +991,16 @@ class TizenNotifierPanel extends HTMLElement {
     if (!tvs.some((t) => t.entity_id === this._tvId)) {
       this._tvId = tvs.length ? tvs[0].entity_id : '';
     }
+    const single = tvs.length <= 1;
+    this._tvSelect.classList.toggle('hidden', single);
+    this._tvSingle.classList.toggle('visible', single);
+    if (single) {
+      this._tvSingle.textContent = tvs.length
+        ? `TV : ${tvs[0].name}${tvs[0].online ? '' : ' (hors ligne)'}`
+        : 'Aucune TV configurée';
+    }
     this._tvSelect.innerHTML = '';
-    if (!tvs.length) {
-      const opt = document.createElement('option');
-      opt.value = '';
-      opt.textContent = 'Aucune TV configurée';
-      this._tvSelect.appendChild(opt);
-    } else {
+    if (!single) {
       for (const tv of tvs) {
         const opt = document.createElement('option');
         opt.value = tv.entity_id;
@@ -1149,7 +1158,7 @@ class TizenNotifierPanel extends HTMLElement {
     this._payloadEl.textContent = JSON.stringify(payload, null, 2);
     this.shadowRoot.getElementById('preview-note').textContent =
       `durée ${payload.duration > 0 ? payload.duration + ' s' : 'sans limite'} · ${payload.w}×${payload.h}`;
-    this._renderPreview(payload);
+    this._renderPreviewTemplates(payload);
   }
 
   _renderJson() {
@@ -1174,7 +1183,48 @@ class TizenNotifierPanel extends HTMLElement {
     const h = clamp(num(payload.h, 200), 10, SCREEN_H);
     this.shadowRoot.getElementById('preview-note').textContent =
       `durée ${num(payload.duration, 10) > 0 ? payload.duration + ' s' : 'sans limite'} · ${w}×${h}`;
-    this._renderPreview(payload);
+    this._renderPreviewTemplates(payload);
+  }
+
+  // ---- templates -----------------------------------------------------------
+
+  async _renderTemplateText(text) {
+    if (typeof text !== 'string' || !(text.includes('{{') || text.includes('{%'))) return text;
+    if (!this._hass || !this._hass.callService) return text;
+    try {
+      const res = await this._hass.callService('tizen_notifier', 'render', { template: text }, undefined, false, true);
+      return res && res.text !== undefined ? String(res.text) : text;
+    } catch (err) {
+      const msg = (err && err.body && err.body.message) || (err && err.message) || String(err);
+      return `⚠ ${msg}`;
+    }
+  }
+
+  async _renderTemplateValue(value) {
+    if (typeof value === 'string') return this._renderTemplateText(value);
+    if (Array.isArray(value)) {
+      const out = [];
+      for (const item of value) out.push(await this._renderTemplateValue(item));
+      return out;
+    }
+    if (value && typeof value === 'object') {
+      const out = {};
+      for (const [key, item] of Object.entries(value)) out[key] = await this._renderTemplateValue(item);
+      return out;
+    }
+    return value;
+  }
+
+  async _renderPreviewTemplates(payload) {
+    const seq = (this._tplSeq = (this._tplSeq || 0) + 1);
+    let rendered = payload;
+    try {
+      rendered = await this._renderTemplateValue(payload);
+    } catch (err) {
+      rendered = payload;
+    }
+    if (seq !== this._tplSeq) return;
+    this._renderPreview(rendered);
   }
 
   // ---- preview rendering ---------------------------------------------------

@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, Supp
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.setup import async_setup_component
 from homeassistant.helpers import config_validation as cv, device_registry as dr, entity_registry as er
+from homeassistant.helpers.template import Template
 
 from .api import TizenNotifierAuthError, TizenNotifierConnectionError, TizenNotifierError
 from .const import (
@@ -106,6 +107,36 @@ def _as_bool(value: Any) -> bool:
     if isinstance(value, str):
         return value.strip().lower() in ("1", "true", "yes", "on")
     return bool(value)
+
+
+TEMPLATE_MARKERS = ("{{", "{%")
+
+
+def render_template_text(
+    hass: HomeAssistant, text: str, variables: dict[str, Any] | None = None
+) -> str:
+    """Render a Home Assistant template string, or return it unchanged."""
+    if not isinstance(text, str) or not any(m in text for m in TEMPLATE_MARKERS):
+        return text
+    try:
+        return Template(text, hass).async_render(
+            variables=variables, parse_result=False
+        )
+    except Exception as err:  # noqa: BLE001 - keep the service error readable
+        raise HomeAssistantError(f"Template error: {err}") from err
+
+
+def render_templates(
+    hass: HomeAssistant, value: Any, variables: dict[str, Any] | None = None
+) -> Any:
+    """Render templates in every string inside a JSON-like value."""
+    if isinstance(value, str):
+        return render_template_text(hass, value, variables)
+    if isinstance(value, (list, tuple)):
+        return type(value)(render_templates(hass, item, variables) for item in value)
+    if isinstance(value, dict):
+        return {key: render_templates(hass, item, variables) for key, item in value.items()}
+    return value
 
 
 async def _tts_url(
@@ -341,16 +372,23 @@ def _http_error(err: Exception) -> HomeAssistantError:
 
 async def _handle_notify(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
     runtime = _resolve_runtime(hass, call)
-    if _as_bool(call.data.get("ensure", True)):
+    data = render_templates(hass, dict(call.data))
+    if _as_bool(data.get("ensure", True)):
         try:
             await runtime.api.ensure_running()
         except TizenNotifierError as err:
             raise _http_error(err) from err
-    payload = await build_notify_payload(hass, runtime, call.data)
+    payload = await build_notify_payload(hass, runtime, data)
     try:
         return await runtime.api.notify(payload)
     except TizenNotifierError as err:
         raise _http_error(err) from err
+
+
+async def _handle_render(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
+    text = str(call.data.get("template") or "")
+    variables = call.data.get("variables") or None
+    return {"text": render_template_text(hass, text, variables)}
 
 
 async def _handle_dismiss(hass: HomeAssistant, call: ServiceCall) -> dict[str, Any]:
@@ -508,6 +546,12 @@ SCHEMAS: dict[str, vol.Schema] = {
             vol.Optional("payload"): dict,
         }
     ),
+    "render": vol.Schema(
+        {
+            vol.Required("template"): cv.string,
+            vol.Optional("variables"): dict,
+        }
+    ),
     "dismiss": vol.Schema(
         {
             vol.Optional("id"): cv.string,
@@ -579,6 +623,7 @@ SCHEMAS: dict[str, vol.Schema] = {
 
 HANDLERS = {
     "notify": _handle_notify,
+    "render": _handle_render,
     "dismiss": _handle_dismiss,
     "update": _handle_update,
     "dashboard_start": _handle_dashboard_start,

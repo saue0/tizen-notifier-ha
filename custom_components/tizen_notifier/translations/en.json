@@ -70,6 +70,7 @@
   },
   "services": {
     "notify": {"name": "Notify", "description": "Show an overlay message on a Tizen TV."},
+    "render": {"name": "Render template", "description": "Render a Home Assistant template and return the text."},
     "dismiss": {"name": "Dismiss", "description": "Close one message or all messages."},
     "update": {"name": "Update message", "description": "Change named nodes of a message on screen."},
     "dashboard_start": {"name": "Start dashboard", "description": "Show a Home Assistant dashboard on the TV."},

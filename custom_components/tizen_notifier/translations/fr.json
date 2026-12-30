@@ -70,6 +70,7 @@
   },
   "services": {
     "notify": {"name": "Notifier", "description": "Afficher un message en surimpression sur une TV Tizen."},
+    "render": {"name": "Calculer un modele", "description": "Calculer un modele Home Assistant et retourner le texte."},
     "dismiss": {"name": "Fermer", "description": "Fermer un message ou tous les messages."},
     "update": {"name": "Modifier un message", "description": "Modifier des noeuds nommes d'un message affiche."},
     "dashboard_start": {"name": "Demarrer un tableau de bord", "description": "Afficher un tableau de bord Home Assistant sur la TV."},
