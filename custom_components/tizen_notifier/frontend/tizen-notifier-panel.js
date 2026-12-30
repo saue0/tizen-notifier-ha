@@ -404,7 +404,6 @@ function buildNode(rawNode, msg, parentW, parentH, ctx) {
     const src = node.src !== undefined && node.src !== null ? String(node.src) : '';
     const loop = !(node.loop === 0 || node.loop === false);
     const run = (animationData) => {
-      if (!holder.isConnected) return;
       try {
         const animation = window.lottie.loadAnimation({
           container: holder,
@@ -534,8 +533,9 @@ const NODE_TYPES = {
   },
   box: {
     label: 'Boîte',
+    container: true,
     make: (width) => ({
-      x: 40, w: Math.max(200, width - 80), h: 140, bg: '#1b1e25f0', radius: 16,
+      x: 40, w: Math.max(200, width - 80), h: 140, bg: '#1b1e25f0', radius: 16, children: [],
     }),
     fields: [
       { k: 'bg', label: 'Fond', type: 'text', placeholder: '#1b1e25f0' },
@@ -727,8 +727,17 @@ class TizenNotifierPanel extends HTMLElement {
       .button-row { display:grid; grid-template-columns:1fr 1fr auto; gap:8px; align-items:center; margin-bottom:8px; }
       .button-row:last-child { margin-bottom:0; }
       .button-row input { margin-top:0; }
-      .node-add { display:flex; gap:8px; margin-bottom:12px; }
-      .node-add select { margin-top:0; flex:1; }
+      .node-add { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+      .node-picker-wrap { display:flex; flex-direction:column; align-items:flex-start; gap:6px; }
+      .node-picker { display:flex; flex-wrap:wrap; gap:6px; }
+      .node-picker.hidden { display:none; }
+      .node-picker .picker-item { padding:5px 10px; font-size:12px; }
+      .node-children-wrap { margin-top:10px; border-top:1px solid #2c313c; padding-top:10px; }
+      .node-children-head { font-size:12px; color:#98a0b0; margin-bottom:8px; }
+      .node-children-rows { margin-bottom:8px; }
+      .node-children-rows:empty { display:none; }
+      .node-child { background:#11141a; border-left:2px solid #2c4a73; }
+      .node-child-empty { color:#98a0b0; font-size:12px; margin:0 0 8px; }
       .node-card { background:#15181e; border:1px solid #2c313c; border-radius:10px; padding:10px 12px 12px; margin-bottom:10px; }
       .node-card:last-child { margin-bottom:0; }
       .node-head { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
@@ -843,19 +852,10 @@ class TizenNotifierPanel extends HTMLElement {
           <section class="card">
             <h2>Contenu</h2>
             <div class="node-add">
-              <select id="node-type" title="Type de nœud">
-                <option value="text">Texte</option>
-                <option value="box">Boîte</option>
-                <option value="image">Image</option>
-                <option value="gif">GIF</option>
-                <option value="lottie">Lottie</option>
-                <option value="progress">Progression</option>
-                <option value="video">Vidéo</option>
-                <option value="mjpeg">MJPEG</option>
-                <option value="button">Bouton</option>
-                <option value="nui">NUI brut</option>
-              </select>
-              <button class="btn small" id="add-node" type="button">+ Ajouter le nœud</button>
+              <div class="node-picker-wrap">
+                <button class="btn small" id="add-node" type="button">+ Ajouter le nœud</button>
+                <div class="node-picker hidden" id="root-picker"></div>
+              </div>
             </div>
             <p class="node-empty" id="node-empty">Aucun nœud. Ajoutez-en un pour remplir le message.</p>
             <div id="node-rows"></div>
@@ -906,6 +906,7 @@ class TizenNotifierPanel extends HTMLElement {
             <div class="actions" style="margin-top:10px;">
               <button class="btn small" id="load-example" type="button">Charger l'exemple complet</button>
               <button class="btn small" id="from-form" type="button">Copier depuis le formulaire</button>
+              <button class="btn small" id="from-json" type="button" title="Remplit le formulaire et le Contenu avec ce JSON">Charger dans le formulaire</button>
               <button class="btn small ghost" id="format-json" type="button">Formater</button>
             </div>
             <div class="error" id="json-error"></div>
@@ -1000,30 +1001,42 @@ class TizenNotifierPanel extends HTMLElement {
     });
     $('ensure').addEventListener('change', () => this._onSimpleChange());
 
+    const rootPicker = root.getElementById('root-picker');
+    rootPicker.innerHTML = this._pickerItems('');
     root.getElementById('add-node').addEventListener('click', () => {
-      const chosen = root.getElementById('node-type').value;
-      const type = NODE_TYPES[chosen] ? chosen : 'text';
-      const spec = NODE_TYPES[type];
-      const node = spec.make(this._simpleValues().width);
-      node.type = type;
-      node.y = this._nextNodeY();
-      this._nodes.push(node);
-      this._renderNodes();
-      this._onSimpleChange();
+      rootPicker.classList.toggle('hidden');
+    });
+    rootPicker.addEventListener('click', (event) => {
+      const pick = event.target.closest('[data-pick]');
+      if (!pick) return;
+      this._addNode(pick.dataset.pick, pick.dataset.target || '');
     });
 
     root.getElementById('node-rows').addEventListener('click', (event) => {
+      const pick = event.target.closest('[data-pick]');
+      if (pick) {
+        this._addNode(pick.dataset.pick, pick.dataset.target || '');
+        return;
+      }
       const btn = event.target.closest('[data-act]');
       if (!btn) return;
-      const i = Number(btn.dataset.i);
+      if (btn.dataset.act === 'toggle-picker') {
+        const wrap = btn.closest('.node-picker-wrap');
+        const picker = wrap && wrap.querySelector('.node-picker');
+        if (picker) picker.classList.toggle('hidden');
+        return;
+      }
+      const loc = this._listFor(btn.dataset.path);
+      if (!loc) return;
+      const i = loc.idx;
       if (btn.dataset.act === 'up' && i > 0) {
-        const [moved] = this._nodes.splice(i, 1);
-        this._nodes.splice(i - 1, 0, moved);
-      } else if (btn.dataset.act === 'down' && i < this._nodes.length - 1) {
-        const [moved] = this._nodes.splice(i, 1);
-        this._nodes.splice(i + 1, 0, moved);
+        const [moved] = loc.list.splice(i, 1);
+        loc.list.splice(i - 1, 0, moved);
+      } else if (btn.dataset.act === 'down' && i < loc.list.length - 1) {
+        const [moved] = loc.list.splice(i, 1);
+        loc.list.splice(i + 1, 0, moved);
       } else if (btn.dataset.act === 'remove') {
-        this._nodes.splice(i, 1);
+        loc.list.splice(i, 1);
       } else {
         return;
       }
@@ -1057,6 +1070,8 @@ class TizenNotifierPanel extends HTMLElement {
         this._jsonError.textContent = `JSON invalide : ${err.message}`;
       }
     });
+
+    $('from-json').addEventListener('click', () => this._applyJsonToForm());
 
     this._jsonEl.addEventListener('input', () => {
       clearTimeout(this._jsonTimer);
@@ -1188,7 +1203,7 @@ class TizenNotifierPanel extends HTMLElement {
     const root = this.shadowRoot;
     const $ = (id) => root.getElementById(id);
     this._applyFields(this._defaultFields());
-    $('node-type').value = 'text';
+    $('root-picker').classList.add('hidden');
     this._soundMode = 'none';
     this._nodes = this._defaultNodes();
     this._mode = 'simple';
@@ -1310,63 +1325,223 @@ class TizenNotifierPanel extends HTMLElement {
 
   // ---- node editor ---------------------------------------------------------
 
-  _fieldHtml(node, index, f) {
-    const id = `n${index}-${f.k}`;
+  _payloadToNode(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const typeStr = String(src.type || 'box');
+    const out = {};
+    if (typeStr.startsWith('nui:')) {
+      out.type = 'nui';
+      out.nui_class = typeStr.slice(4) || 'TextLabel';
+      out.props = JSON.stringify(src.props || {}, null, 2);
+    } else if (typeStr === 'box' && src.action !== undefined && src.action !== null && String(src.action).length > 0) {
+      out.type = 'button';
+      const kids = Array.isArray(src.children) ? src.children : [];
+      const txt = kids.find((c) => c && c.type === 'text') || {};
+      out.label = txt.text ?? 'Bouton';
+      out.action = String(src.action);
+      out.size = txt.size ?? '';
+      out.color = txt.color ?? '';
+      out.bg = src.bg ?? '';
+      const focus = src.focus && typeof src.focus === 'object' ? src.focus : {};
+      out.focus_bg = focus.bg ?? '';
+      out.focus_scale = focus.scale ?? '';
+      out.radius = src.radius ?? '';
+    } else {
+      const key = NODE_TYPES[typeStr] ? typeStr : 'box';
+      out.type = key;
+      for (const f of NODE_TYPES[key].fields) {
+        if (f.local || f.type === 'json' || f.type === 'checkbox') continue;
+        if (src[f.k] !== undefined && src[f.k] !== null) out[f.k] = src[f.k];
+      }
+      if (key === 'box') {
+        if (src.gradient && typeof src.gradient === 'object' && Array.isArray(src.gradient.colors)) {
+          out.grad1 = src.gradient.colors[0] ?? '';
+          out.grad2 = src.gradient.colors[1] ?? '';
+          if (src.gradient.angle !== undefined) out.grad_angle = src.gradient.angle;
+        }
+        const kids = Array.isArray(src.children) ? src.children : [];
+        out.children = kids.map((child) => this._payloadToNode(child));
+      }
+    }
+    for (const f of (NODE_TYPES[out.type] || NODE_TYPES.text).fields) {
+      if (f.type === 'checkbox' && src[f.k]) out[f.k] = true;
+    }
+    for (const k of ['x', 'y', 'w', 'h']) {
+      if (src[k] !== undefined && src[k] !== null) out[k] = src[k];
+    }
+    if (src.name !== undefined && src.name !== null) out.name = src.name;
+    return out;
+  }
+
+  _applyJsonToForm() {
+    let data;
+    try {
+      data = JSON.parse(this._jsonEl.value);
+    } catch (err) {
+      this._jsonError.textContent = `JSON invalide : ${err.message}`;
+      return;
+    }
+    if (!data || typeof data !== 'object' || Array.isArray(data) || !data.root || typeof data.root !== 'object') {
+      this._jsonError.textContent = 'Le JSON doit être un objet /notify avec un champ "root".';
+      return;
+    }
+    this._jsonError.textContent = '';
+    const root = this.shadowRoot;
+    const setSelect = (id, value) => {
+      const el = root.getElementById(id);
+      if (!el || value === undefined || value === null) return;
+      const val = String(value);
+      if (Array.from(el.options).some((o) => o.value === val)) el.value = val;
+    };
+    const setNum = (id, value) => {
+      const el = root.getElementById(id);
+      if (!el || value === undefined || value === null) return;
+      el.value = value;
+    };
+    setSelect('anchor', data.anchor);
+    setSelect('level', data.level);
+    setNum('duration', data.duration);
+    setNum('width', data.w);
+    const kids = Array.isArray(data.root.children) ? data.root.children : [];
+    this._nodes = kids.map((child) => this._payloadToNode(child));
+    this._mode = 'simple';
+    root.querySelectorAll('#mode-tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.mode === 'simple'));
+    root.getElementById('simple-panel').classList.add('active');
+    root.getElementById('json-panel').classList.remove('active');
+    this._renderNodes();
+    this._onSimpleChange();
+  }
+
+  _nodeAt(path) {
+    const parts = String(path || '').split('.');
+    let list = this._nodes;
+    let node = null;
+    for (const seg of parts) {
+      if (seg === 'children') {
+        if (!node) return null;
+        list = Array.isArray(node.children) ? node.children : null;
+        continue;
+      }
+      if (!list) return null;
+      node = list[Number(seg)] || null;
+      if (!node) return null;
+    }
+    return node;
+  }
+
+  _listFor(path) {
+    const parts = String(path || '').split('.');
+    const idx = Number(parts.pop());
+    let list = this._nodes;
+    for (const seg of parts) {
+      if (seg === 'children') continue;
+      const node = list[Number(seg)];
+      if (!node) return null;
+      if (!Array.isArray(node.children)) node.children = [];
+      list = node.children;
+    }
+    return { list, idx };
+  }
+
+  _pickerItems(target) {
+    return Object.entries(NODE_TYPES).map(([key, spec]) =>
+      `<button type="button" class="btn small ghost picker-item" data-pick="${key}" data-target="${target}">${escapeHtml(spec.label)}</button>`).join('');
+  }
+
+  _pickerHtml(target) {
+    return `<div class="node-picker hidden">${this._pickerItems(target)}</div>`;
+  }
+
+  _addNode(type, target) {
+    const key = NODE_TYPES[type] ? type : 'text';
+    const node = NODE_TYPES[key].make(this._simpleValues().width);
+    node.type = key;
+    if (target) {
+      const parent = this._nodeAt(target);
+      if (!parent) return;
+      if (!Array.isArray(parent.children)) parent.children = [];
+      node.y = this._nextChildY(parent);
+      parent.children.push(node);
+    } else {
+      node.y = this._nextNodeY();
+      this._nodes.push(node);
+    }
+    this._renderNodes();
+    this._onSimpleChange();
+  }
+
+  _nextChildY(parent) {
+    let bottom = 8;
+    const kids = Array.isArray(parent.children) ? parent.children : [];
+    for (const raw of kids) {
+      const payloadNode = this._nodeToPayload(raw);
+      bottom = Math.max(bottom, num(payloadNode.y, 0) + this._estimateHeight(payloadNode));
+    }
+    return Math.round(bottom + 12);
+  }
+
+  _fieldHtml(node, path, f) {
+    const id = `n${String(path).replace(/\./g, '-')}-${f.k}`;
     const value = node[f.k];
     const label = escapeHtml(f.label);
     if (f.type === 'checkbox') {
-      return `<label class="node-check" for="${id}"><input type="checkbox" id="${id}" data-i="${index}" data-k="${f.k}"${value ? ' checked' : ''}><span>${label}</span></label>`;
+      return `<label class="node-check" for="${id}"><input type="checkbox" id="${id}" data-path="${path}" data-k="${f.k}"${value ? ' checked' : ''}><span>${label}</span></label>`;
     }
     if (f.type === 'select') {
       const opts = (f.options || []).map(([v, text]) => {
         const val = escapeHtml(v);
         return `<option value="${val}"${String(value ?? '') === v ? ' selected' : ''}>${escapeHtml(text)}</option>`;
       }).join('');
-      return `<label class="field" for="${id}">${label}<select id="${id}" data-i="${index}" data-k="${f.k}">${opts}</select></label>`;
+      return `<label class="field" for="${id}">${label}<select id="${id}" data-path="${path}" data-k="${f.k}">${opts}</select></label>`;
     }
     if (f.type === 'textarea' || f.type === 'json') {
       const ph = f.placeholder ? ` placeholder="${escapeHtml(f.placeholder)}"` : '';
-      return `<label class="field wide" for="${id}">${label}<textarea id="${id}" data-i="${index}" data-k="${f.k}" rows="2" spellcheck="false"${ph}>${escapeHtml(value ?? '')}</textarea></label>`;
+      return `<label class="field wide" for="${id}">${label}<textarea id="${id}" data-path="${path}" data-k="${f.k}" rows="2" spellcheck="false"${ph}>${escapeHtml(value ?? '')}</textarea></label>`;
     }
     const type = f.type === 'number' ? 'number' : 'text';
     const step = f.step ? ` step="${f.step}"` : '';
     const ph = f.placeholder ? ` placeholder="${escapeHtml(f.placeholder)}"` : '';
-    return `<label class="field" for="${id}">${label}<input id="${id}" type="${type}"${step} data-i="${index}" data-k="${f.k}" value="${escapeHtml(value ?? '')}"${ph}></label>`;
+    return `<label class="field" for="${id}">${label}<input id="${id}" type="${type}"${step} data-path="${path}" data-k="${f.k}" value="${escapeHtml(value ?? '')}"${ph}></label>`;
   }
 
-  _renderNodes() {
-    const container = this.shadowRoot && this.shadowRoot.getElementById('node-rows');
-    if (!container) return;
-    const empty = this.shadowRoot.getElementById('node-empty');
-    if (empty) empty.style.display = this._nodes.length ? 'none' : '';
-    container.innerHTML = '';
-    this._nodes.forEach((node, index) => {
-      const spec = NODE_TYPES[node.type] || NODE_TYPES.text;
-      const card = document.createElement('div');
-      card.className = 'node-card';
-      const checks = [];
-      const mainFields = [];
-      const fields = [];
-      for (const f of spec.fields) {
-        const html = this._fieldHtml(node, index, f);
-        if (f.type === 'checkbox') checks.push(html);
-        else if (f.main) mainFields.push(html);
-        else fields.push(html);
-      }
-      const nameField = this._fieldHtml(node, index, { k: 'name', label: '', type: 'text', placeholder: 'Nom (/update)' });
-      const pos = [
-        { k: 'x', label: 'x', type: 'number', placeholder: '0' },
-        { k: 'y', label: 'y', type: 'number', placeholder: '0' },
-        { k: 'w', label: 'w', type: 'number', placeholder: 'auto' },
-        { k: 'h', label: 'h', type: 'number', placeholder: 'auto' },
-      ].map((f) => this._fieldHtml(node, index, f)).join('');
-      card.innerHTML = `
+  _renderNodeCard(node, path, depth, index, count) {
+    const spec = NODE_TYPES[node.type] || NODE_TYPES.text;
+    const card = document.createElement('div');
+    card.className = 'node-card';
+    if (depth > 0) card.classList.add('node-child');
+    const checks = [];
+    const mainFields = [];
+    const fields = [];
+    for (const f of spec.fields) {
+      const html = this._fieldHtml(node, path, f);
+      if (f.type === 'checkbox') checks.push(html);
+      else if (f.main) mainFields.push(html);
+      else fields.push(html);
+    }
+    const nameField = this._fieldHtml(node, path, { k: 'name', label: '', type: 'text', placeholder: 'Nom (/update)' });
+    const pos = [
+      { k: 'x', label: 'x', type: 'number', placeholder: '0' },
+      { k: 'y', label: 'y', type: 'number', placeholder: '0' },
+      { k: 'w', label: 'w', type: 'number', placeholder: 'auto' },
+      { k: 'h', label: 'h', type: 'number', placeholder: 'auto' },
+    ].map((f) => this._fieldHtml(node, path, f)).join('');
+    const kids = spec.container && Array.isArray(node.children) ? node.children : [];
+    const childrenHtml = spec.container ? `
+        <div class="node-children-wrap">
+          <div class="node-children-head">Enfants (${kids.length})${kids.length ? '' : ' — aucun'}</div>
+          <div class="node-children-rows"></div>
+          <div class="node-picker-wrap">
+            <button class="btn small" type="button" data-act="toggle-picker">+ Ajouter un enfant</button>
+            ${this._pickerHtml(path)}
+          </div>
+        </div>` : '';
+    card.innerHTML = `
         <div class="node-head">
           <span class="node-type">${escapeHtml(spec.label)}</span>
           ${nameField}
-          <button class="btn icon ghost" type="button" data-act="up" data-i="${index}" title="Monter"${index === 0 ? ' disabled' : ''}>↑</button>
-          <button class="btn icon ghost" type="button" data-act="down" data-i="${index}" title="Descendre"${index === this._nodes.length - 1 ? ' disabled' : ''}>↓</button>
-          <button class="btn icon danger ghost" type="button" data-act="remove" data-i="${index}" title="Supprimer">✕</button>
+          <button class="btn icon ghost" type="button" data-act="up" data-path="${path}" title="Monter"${index === 0 ? ' disabled' : ''}>↑</button>
+          <button class="btn icon ghost" type="button" data-act="down" data-path="${path}" title="Descendre"${index === count - 1 ? ' disabled' : ''}>↓</button>
+          <button class="btn icon danger ghost" type="button" data-act="remove" data-path="${path}" title="Supprimer">✕</button>
         </div>
         ${mainFields.length ? `<div class="node-main">${mainFields.join('')}</div>` : ''}
         <details class="node-attrs">
@@ -1376,12 +1551,30 @@ class TizenNotifierPanel extends HTMLElement {
             ${fields.join('')}
             ${checks.length ? `<div class="node-checks">${checks.join('')}</div>` : ''}
           </div>` : ''}
-        </details>`;
-      container.appendChild(card);
+        </details>
+        ${childrenHtml}`;
+    if (spec.container) {
+      const rows = card.querySelector('.node-children-rows');
+      const kidsNow = Array.isArray(node.children) ? node.children : [];
+      kidsNow.forEach((kid, kidIdx) => {
+        rows.appendChild(this._renderNodeCard(kid, `${path}.children.${kidIdx}`, depth + 1, kidIdx, kidsNow.length));
+      });
+    }
+    return card;
+  }
+
+  _renderNodes() {
+    const container = this.shadowRoot && this.shadowRoot.getElementById('node-rows');
+    if (!container) return;
+    const empty = this.shadowRoot.getElementById('node-empty');
+    if (empty) empty.style.display = this._nodes.length ? 'none' : '';
+    container.innerHTML = '';
+    this._nodes.forEach((node, index) => {
+      container.appendChild(this._renderNodeCard(node, String(index), 0, index, this._nodes.length));
     });
     container.querySelectorAll('[data-k]').forEach((input) => {
       const handler = () => {
-        const node = this._nodes[Number(input.dataset.i)];
+        const node = this._nodeAt(input.dataset.path);
         if (!node) return;
         node[input.dataset.k] = input.type === 'checkbox' ? input.checked : input.value;
         if (input.dataset.k === 'props') {
@@ -1488,6 +1681,9 @@ class TizenNotifierPanel extends HTMLElement {
           out.props = JSON.parse(txt);
         } catch (err) { /* invalid JSON: skipped */ }
       }
+    }
+    if (Array.isArray(node.children) && node.children.length) {
+      out.children = node.children.map((child) => this._nodeToPayload(child));
     }
     return out;
   }
