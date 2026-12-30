@@ -70,8 +70,11 @@ L'intégration ajoute un panneau **Tizen Notifier** dans la barre latérale de H
 (`/tizen-notifier`). Il sert à composer un message, voir son rendu sur un écran TV 1920×1080 et
 l'envoyer sur une TV.
 
-- **Formulaire** : titre, message, image, position, durée, largeur, niveau, boutons, son ou voix
-  TTS. L'aperçu et la requête `/notify` se mettent à jour pendant la saisie.
+- **Formulaire** : éditeur de nœuds (un nœud à la fois : `text`, `box`, `image`, `gif`, `lottie`,
+  `progress`, `video`, `mjpeg`, `button`, `nui:`) avec les champs de `usage.md`, plus position,
+  durée, largeur, niveau, son ou voix TTS. Un nœud `button` devient une `box` avec `action` et un
+  texte enfant. Le payload est construit à partir des nœuds et de leurs coordonnées. L'aperçu et
+  la requête `/notify` se mettent à jour pendant la saisie.
 - **JSON / payload** : éditeur de la requête `/notify` complète (tous les nœuds de `usage.md` :
   dégradés, ombres, images, GIF, Lottie, `nui:`, animations, boutons, focus, barre de progression…).
   Le bouton **Charger l'exemple complet** charge l'exemple « toutes les options » du projet
@@ -83,6 +86,9 @@ l'envoyer sur une TV.
   passe par le champ `payload`).
 - **Modèles** : les `{{ ... }}` et `{% ... %}` des textes (formulaire et JSON) sont calculés par
   Home Assistant, pour l'aperçu et pour l'envoi.
+- **Sauvegarde** : les champs, les nœuds, le mode et le JSON sont enregistrés automatiquement dans
+  le navigateur (`localStorage`). Le bouton **Réinitialiser au défaut** efface cette sauvegarde et
+  remet le formulaire et les nœuds par défaut (dont les boutons « Déverrouiller » et « Ignorer »).
 
 
 Pour une TV fermée, l'option « Lancer l'app si elle est fermée » envoie `ensure: true` (la TV n'est

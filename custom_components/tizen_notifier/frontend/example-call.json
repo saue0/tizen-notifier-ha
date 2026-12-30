@@ -1,0 +1,118 @@
+{
+  "id": "appel-entrant",
+  "duration": 0,
+  "timeout": 60,
+  "w": 900,
+  "anchor": "top-right",
+  "margin": 30,
+  "level": "high",
+  "enter": {
+    "type": "slide",
+    "from": "right",
+    "ms": 400
+  },
+  "exit": {
+    "type": "fade",
+    "ms": 250
+  },
+  "root": {
+    "type": "box",
+    "name": "card",
+    "x": 0,
+    "y": 0,
+    "w": 900,
+    "h": 290,
+    "radius": 32,
+    "gradient": {
+      "colors": [
+        "#1b3a6bf5",
+        "#0d0d12f5"
+      ],
+      "stops": [
+        0,
+        1
+      ],
+      "angle": 30
+    },
+    "shadow": {
+      "blur": 30,
+      "x": 0,
+      "y": 8,
+      "color": "#000000c0",
+      "spread": 0
+    },
+    "props": {
+      "BorderlineWidth": 1,
+      "BorderlineColor": "#ffffff33"
+    },
+    "children": [
+      {
+        "type": "box",
+        "name": "dot",
+        "x": 44,
+        "y": 58,
+        "w": 22,
+        "h": 22,
+        "radius": 11,
+        "bg": "#ff3b30",
+        "animate": [
+          {
+            "prop": "opacity",
+            "keyframes": [
+              [
+                0,
+                1
+              ],
+              [
+                0.5,
+                0.2
+              ],
+              [
+                1,
+                1
+              ]
+            ],
+            "ms": 1000,
+            "loop": true
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "name": "caller",
+        "x": 84,
+        "y": 40,
+        "w": 780,
+        "h": 170,
+        "size": 40,
+        "bold": true,
+        "color": "#ffffff",
+        "multiline": true,
+        "valign": "center",
+        "text": "{% set name = state_attr('sensor.3cx_sip_3cx_caller_id', 'name') or '' -%}\n{% set num = state_attr('sensor.3cx_sip_3cx_caller_id', 'formatted_number') or '' -%}\nAppel entrant de\n{{ (name ~ ' ' if not name.startswith('+') else '') ~ num }}"
+      },
+      {
+        "type": "text",
+        "x": 84,
+        "y": 218,
+        "w": 780,
+        "h": 30,
+        "size": 22,
+        "color": "#999999",
+        "text": "Retour = fermer"
+      },
+      {
+        "type": "progress",
+        "name": "timer",
+        "x": 40,
+        "y": 268,
+        "w": 820,
+        "h": 8,
+        "radius": 4,
+        "bg": "#ffffff22",
+        "color": "#73bfff",
+        "ms": 60000
+      }
+    ]
+  }
+}

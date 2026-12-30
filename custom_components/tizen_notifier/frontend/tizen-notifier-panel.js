@@ -879,6 +879,36 @@ class TizenNotifierPanel extends HTMLElement {
             </div>
           </section>
           <section class="card">
+            <h2>Carte principale</h2>
+            <div class="row">
+              <label class="field">Largeur de la carte (px)
+                <input id="card-w" type="number" min="1" placeholder="auto">
+              </label>
+              <label class="field">Hauteur de la carte (px)
+                <input id="card-h" type="number" min="1" placeholder="auto">
+              </label>
+            </div>
+            <div class="row">
+              <label class="field">Ombre : flou
+                <input id="card-shadow-blur" type="number" value="30">
+              </label>
+              <label class="field">Ombre : x
+                <input id="card-shadow-x" type="number" value="0">
+              </label>
+              <label class="field">Ombre : y
+                <input id="card-shadow-y" type="number" value="8">
+              </label>
+            </div>
+            <div class="row">
+              <label class="field">Ombre : étalement
+                <input id="card-shadow-spread" type="number" placeholder="0">
+              </label>
+              <label class="field">Ombre : couleur
+                <input id="card-shadow-color" type="text" value="#000000c0">
+              </label>
+            </div>
+          </section>
+          <section class="card">
             <h2>Contenu</h2>
             <div class="node-add">
               <div class="node-picker-wrap">
@@ -1147,6 +1177,13 @@ class TizenNotifierPanel extends HTMLElement {
       duration: '20',
       width: '900',
       level: 'base',
+      'card-w': '',
+      'card-h': '',
+      'card-shadow-blur': '30',
+      'card-shadow-x': '0',
+      'card-shadow-y': '8',
+      'card-shadow-spread': '',
+      'card-shadow-color': '#000000c0',
       'sound-file': '',
       'tts-text': "Quelqu'un sonne à la porte d'entrée.",
       'tts-engine': '',
@@ -1182,6 +1219,13 @@ class TizenNotifierPanel extends HTMLElement {
         duration: $('duration').value,
         width: $('width').value,
         level: $('level').value,
+        'card-w': $('card-w').value,
+        'card-h': $('card-h').value,
+        'card-shadow-blur': $('card-shadow-blur').value,
+        'card-shadow-x': $('card-shadow-x').value,
+        'card-shadow-y': $('card-shadow-y').value,
+        'card-shadow-spread': $('card-shadow-spread').value,
+        'card-shadow-color': $('card-shadow-color').value,
         'sound-file': $('sound-file').value,
         'tts-text': $('tts-text').value,
         'tts-engine': $('tts-engine').value,
@@ -1211,6 +1255,9 @@ class TizenNotifierPanel extends HTMLElement {
     const root = this.shadowRoot;
     if (Array.isArray(state.nodes)) this._nodes = state.nodes;
     this._applyFields({ ...this._defaultFields(), ...(state.fields || {}) });
+    const oldRoot = state.jsonMeta && state.jsonMeta.root && typeof state.jsonMeta.root === 'object' ? state.jsonMeta.root : null;
+    if (oldRoot && state.fields && state.fields['card-w'] === undefined && oldRoot.w !== undefined) root.getElementById('card-w').value = oldRoot.w;
+    if (oldRoot && state.fields && state.fields['card-h'] === undefined && oldRoot.h !== undefined) root.getElementById('card-h').value = oldRoot.h;
     if (state.soundMode) {
       this._soundMode = String(state.soundMode);
       root.querySelectorAll('#sound-tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === this._soundMode));
@@ -1502,8 +1549,21 @@ class TizenNotifierPanel extends HTMLElement {
     const rootExtra = {};
     for (const [k, v] of Object.entries(data.root)) {
       if (k === 'type' || k === 'children') continue;
+      if (['w', 'h', 'shadow'].includes(k)) continue;
       rootExtra[k] = v;
     }
+    const sh = data.root.shadow && typeof data.root.shadow === 'object' ? data.root.shadow : {};
+    const setCard = (id, value) => {
+      const el = root.getElementById(id);
+      if (el) el.value = value === undefined || value === null ? '' : value;
+    };
+    setCard('card-w', data.root.w);
+    setCard('card-h', data.root.h);
+    setCard('card-shadow-blur', sh.blur);
+    setCard('card-shadow-x', sh.x);
+    setCard('card-shadow-y', sh.y);
+    setCard('card-shadow-spread', sh.spread);
+    setCard('card-shadow-color', sh.color);
     const extra = {};
     for (const [k, v] of Object.entries(data)) {
       if (['duration', 'w', 'h', 'anchor', 'level', 'root'].includes(k)) continue;
@@ -1908,9 +1968,32 @@ class TizenNotifierPanel extends HTMLElement {
       type: 'box',
       bg: '#0d0d12f0',
       radius: 28,
-      shadow: { blur: 30, y: 8, color: '#000000c0' },
     };
     if (meta && meta.root && typeof meta.root === 'object') Object.assign(root, meta.root);
+    const formEl = this.shadowRoot;
+    const cardNum = (id) => {
+      const txt = String(formEl.getElementById(id).value ?? '').trim();
+      return txt !== '' && Number.isFinite(Number(txt)) ? Number(txt) : null;
+    };
+    const cw = cardNum('card-w');
+    const ch = cardNum('card-h');
+    if (cw !== null) root.w = Math.max(1, cw);
+    else delete root.w;
+    if (ch !== null) root.h = Math.max(1, ch);
+    else delete root.h;
+    const shadow = {};
+    const sBlur = cardNum('card-shadow-blur');
+    const sX = cardNum('card-shadow-x');
+    const sY = cardNum('card-shadow-y');
+    const sSpread = cardNum('card-shadow-spread');
+    if (sBlur !== null) shadow.blur = sBlur;
+    if (sX !== null) shadow.x = sX;
+    if (sY !== null) shadow.y = sY;
+    if (sSpread !== null) shadow.spread = sSpread;
+    const sColor = String(formEl.getElementById('card-shadow-color').value ?? '').trim();
+    if (sColor) shadow.color = sColor;
+    if (Object.keys(shadow).length) root.shadow = shadow;
+    else delete root.shadow;
     root.children = children;
     const payload = {
       duration: v.duration,
