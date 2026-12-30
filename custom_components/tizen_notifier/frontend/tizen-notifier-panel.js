@@ -529,6 +529,17 @@ const NODE_TYPES = {
       { k: 'multiline', label: 'Retour à la ligne', type: 'checkbox' },
       { k: 'ellipsis', label: 'Ellipse (…)', type: 'checkbox' },
       { k: 'markup', label: 'Balisage <color>', type: 'checkbox' },
+      { k: 'bg', label: 'Fond', type: 'text', placeholder: '#2a2a33' },
+      { k: 'radius', label: 'Arrondi (px)', type: 'number' },
+      { k: 'action', label: 'Action bouton (id du callback)', type: 'text', placeholder: 'unlock' },
+      { k: 'focus', label: 'Focus (JSON)', type: 'json', wide: true, placeholder: '{"bg": "#73bfff", "color": "#0d0d12", "scale": 1.08}' },
+      { k: 'outline_color', label: 'Contour : couleur', type: 'text', placeholder: '#000000', local: true },
+      { k: 'outline_width', label: 'Contour : épaisseur (px)', type: 'number', placeholder: '0', local: true },
+      { k: 'ts_color', label: 'Ombre texte : couleur', type: 'text', placeholder: '#000000', local: true },
+      { k: 'ts_x', label: 'Ombre texte : x', type: 'number', local: true },
+      { k: 'ts_y', label: 'Ombre texte : y', type: 'number', local: true },
+      { k: 'ts_blur', label: 'Ombre texte : flou', type: 'number', local: true },
+      { k: 'animate', label: 'Animations (JSON)', type: 'json', wide: true, placeholder: '[{"prop": "opacity", "from": 0, "to": 1, "ms": 300}]' },
     ],
   },
   box: {
@@ -544,6 +555,14 @@ const NODE_TYPES = {
       { k: 'grad1', label: 'Dégradé : couleur 1', type: 'text', placeholder: '#1b3a6bf5', local: true },
       { k: 'grad2', label: 'Dégradé : couleur 2', type: 'text', placeholder: '#0d0d12f5', local: true },
       { k: 'grad_angle', label: 'Dégradé : angle', type: 'number', placeholder: '90', local: true },
+      { k: 'shadow_blur', label: 'Ombre : flou', type: 'number', placeholder: '30', local: true },
+      { k: 'shadow_x', label: 'Ombre : x', type: 'number', placeholder: '0', local: true },
+      { k: 'shadow_y', label: 'Ombre : y', type: 'number', placeholder: '8', local: true },
+      { k: 'shadow_spread', label: 'Ombre : étalement', type: 'number', placeholder: '0', local: true },
+      { k: 'shadow_color', label: 'Ombre : couleur', type: 'text', placeholder: '#000000c0', local: true },
+      { k: 'border_width', label: 'Bordure : épaisseur (px)', type: 'number', placeholder: '0', local: true },
+      { k: 'border_color', label: 'Bordure : couleur', type: 'text', placeholder: '#ffffff33', local: true },
+      { k: 'animate', label: 'Animations (JSON)', type: 'json', wide: true },
     ],
   },
   image: {
@@ -553,6 +572,7 @@ const NODE_TYPES = {
       { k: 'src', label: 'Source (caméra, /local/…, URL, data:)', type: 'text', placeholder: 'camera.portail', wide: true },
       { k: 'fit', label: 'Ajustement', type: 'select', options: [['', 'Défaut (contain)'], ['contain', 'contain'], ['cover', 'cover'], ['fill', 'fill'], ['width', 'width'], ['height', 'height']] },
       { k: 'radius', label: 'Arrondi (px)', type: 'number' },
+      { k: 'bg', label: 'Fond', type: 'text', placeholder: '#ffffff10' },
       { k: 'refresh_ms', label: 'Rafraîchissement (ms)', type: 'number', placeholder: '0' },
     ],
   },
@@ -620,6 +640,14 @@ const NODE_TYPES = {
       { k: 'radius', label: 'Arrondi (px)', type: 'number', placeholder: 'h/2', local: true },
       { k: 'focus_bg', label: 'Fond sélectionné', type: 'text', placeholder: '#2f7fd6', local: true },
       { k: 'focus_scale', label: 'Agrandissement sélection', type: 'number', step: 0.01, placeholder: '1.06', local: true },
+      { k: 'btn_grad1', label: 'Dégradé fond : couleur 1', type: 'text', local: true },
+      { k: 'btn_grad2', label: 'Dégradé fond : couleur 2', type: 'text', local: true },
+      { k: 'btn_grad_angle', label: 'Dégradé fond : angle', type: 'number', local: true },
+      { k: 'focus_radius', label: 'Arrondi sélection (px)', type: 'number', local: true },
+      { k: 'focus_grad1', label: 'Dégradé sélection : couleur 1', type: 'text', local: true },
+      { k: 'focus_grad2', label: 'Dégradé sélection : couleur 2', type: 'text', local: true },
+      { k: 'focus_grad_angle', label: 'Dégradé sélection : angle', type: 'number', local: true },
+      { k: 'animate', label: 'Animations (JSON)', type: 'json', wide: true },
     ],
   },
   nui: {
@@ -652,6 +680,7 @@ class TizenNotifierPanel extends HTMLElement {
     this._renderLotties = [];
     this._previewButtons = [];
     this._selected = 0;
+    this._jsonMeta = null;
     this._jsonTimer = null;
     this._saveTimer = null;
     this._built = false;
@@ -1163,6 +1192,7 @@ class TizenNotifierPanel extends HTMLElement {
       soundMode: this._soundMode,
       mode: this._mode,
       json: this._jsonEl.value,
+      jsonMeta: this._jsonMeta,
     };
     try {
       localStorage.setItem(PANEL_STORE_KEY, JSON.stringify(state));
@@ -1187,6 +1217,7 @@ class TizenNotifierPanel extends HTMLElement {
       root.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('active', p.dataset.panel === this._soundMode));
     }
     if (typeof state.json === 'string') this._jsonEl.value = state.json;
+    if (state.jsonMeta && typeof state.jsonMeta === 'object') this._jsonMeta = state.jsonMeta;
     if (state.mode === 'json') {
       this._mode = 'json';
       root.querySelectorAll('#mode-tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.mode === 'json'));
@@ -1206,6 +1237,7 @@ class TizenNotifierPanel extends HTMLElement {
     $('root-picker').classList.add('hidden');
     this._soundMode = 'none';
     this._nodes = this._defaultNodes();
+    this._jsonMeta = null;
     this._mode = 'simple';
     $('json').value = '';
     $('json-error').textContent = '';
@@ -1325,6 +1357,19 @@ class TizenNotifierPanel extends HTMLElement {
 
   // ---- node editor ---------------------------------------------------------
 
+  _extrasFor(src, typeKey) {
+    const managed = new Set(['type', 'x', 'y', 'w', 'h', 'name', 'children']);
+    const spec = NODE_TYPES[typeKey] || NODE_TYPES.text;
+    for (const f of spec.fields) if (!f.local) managed.add(f.k);
+    if (typeKey === 'text') for (const k of ['outline', 'text_shadow', 'action', 'focus', 'animate']) managed.add(k);
+    if (typeKey === 'box') for (const k of ['shadow', 'props', 'animate', 'gradient', 'bg', 'radius', 'opacity']) managed.add(k);
+    if (typeKey === 'image') managed.add('bg');
+    if (typeKey === 'button') for (const k of ['action', 'gradient', 'focus', 'bg', 'radius']) managed.add(k);
+    const extra = {};
+    for (const [k, v] of Object.entries(src)) if (!managed.has(k)) extra[k] = v;
+    return Object.keys(extra).length ? extra : null;
+  }
+
   _payloadToNode(raw) {
     const src = raw && typeof raw === 'object' ? raw : {};
     const typeStr = String(src.type || 'box');
@@ -1333,6 +1378,8 @@ class TizenNotifierPanel extends HTMLElement {
       out.type = 'nui';
       out.nui_class = typeStr.slice(4) || 'TextLabel';
       out.props = JSON.stringify(src.props || {}, null, 2);
+      const extra = this._extrasFor(src, 'nui');
+      if (extra) out._extra = extra;
     } else if (typeStr === 'box' && src.action !== undefined && src.action !== null && String(src.action).length > 0) {
       out.type = 'button';
       const kids = Array.isArray(src.children) ? src.children : [];
@@ -1342,16 +1389,36 @@ class TizenNotifierPanel extends HTMLElement {
       out.size = txt.size ?? '';
       out.color = txt.color ?? '';
       out.bg = src.bg ?? '';
+      out.radius = src.radius ?? '';
+      const g = src.gradient;
+      if (g && typeof g === 'object' && Array.isArray(g.colors)) {
+        out.btn_grad1 = g.colors[0] ?? '';
+        out.btn_grad2 = g.colors[1] ?? '';
+        if (g.angle !== undefined) out.btn_grad_angle = g.angle;
+      }
       const focus = src.focus && typeof src.focus === 'object' ? src.focus : {};
       out.focus_bg = focus.bg ?? '';
       out.focus_scale = focus.scale ?? '';
-      out.radius = src.radius ?? '';
+      out.focus_radius = focus.radius ?? '';
+      const fg = focus.gradient;
+      if (fg && typeof fg === 'object' && Array.isArray(fg.colors)) {
+        out.focus_grad1 = fg.colors[0] ?? '';
+        out.focus_grad2 = fg.colors[1] ?? '';
+        if (fg.angle !== undefined) out.focus_grad_angle = fg.angle;
+      }
+      const extra = this._extrasFor(src, 'button');
+      if (extra) out._extra = extra;
     } else {
       const key = NODE_TYPES[typeStr] ? typeStr : 'box';
       out.type = key;
       for (const f of NODE_TYPES[key].fields) {
-        if (f.local || f.type === 'json' || f.type === 'checkbox') continue;
-        if (src[f.k] !== undefined && src[f.k] !== null) out[f.k] = src[f.k];
+        if (f.local || f.type === 'checkbox') continue;
+        if (src[f.k] === undefined || src[f.k] === null) continue;
+        if (f.type === 'json') {
+          out[f.k] = typeof src[f.k] === 'object' ? JSON.stringify(src[f.k], null, 2) : String(src[f.k]);
+        } else {
+          out[f.k] = src[f.k];
+        }
       }
       if (key === 'box') {
         if (src.gradient && typeof src.gradient === 'object' && Array.isArray(src.gradient.colors)) {
@@ -1359,9 +1426,39 @@ class TizenNotifierPanel extends HTMLElement {
           out.grad2 = src.gradient.colors[1] ?? '';
           if (src.gradient.angle !== undefined) out.grad_angle = src.gradient.angle;
         }
+        if (src.shadow && typeof src.shadow === 'object') {
+          const s = src.shadow;
+          if (s.blur !== undefined) out.shadow_blur = s.blur;
+          if (s.x !== undefined) out.shadow_x = s.x;
+          if (s.y !== undefined) out.shadow_y = s.y;
+          if (s.spread !== undefined) out.shadow_spread = s.spread;
+          if (s.color !== undefined) out.shadow_color = s.color;
+        }
+        if (src.props && typeof src.props === 'object') {
+          if (src.props.BorderlineWidth !== undefined) out.border_width = src.props.BorderlineWidth;
+          if (src.props.BorderlineColor !== undefined) out.border_color = src.props.BorderlineColor;
+          const rest = { ...src.props };
+          delete rest.BorderlineWidth;
+          delete rest.BorderlineColor;
+          if (Object.keys(rest).length) out._propsExtra = rest;
+        }
         const kids = Array.isArray(src.children) ? src.children : [];
         out.children = kids.map((child) => this._payloadToNode(child));
       }
+      if (key === 'text') {
+        if (src.outline && typeof src.outline === 'object') {
+          if (src.outline.color !== undefined) out.outline_color = src.outline.color;
+          if (src.outline.width !== undefined) out.outline_width = src.outline.width;
+        }
+        if (src.text_shadow && typeof src.text_shadow === 'object') {
+          if (src.text_shadow.color !== undefined) out.ts_color = src.text_shadow.color;
+          if (src.text_shadow.x !== undefined) out.ts_x = src.text_shadow.x;
+          if (src.text_shadow.y !== undefined) out.ts_y = src.text_shadow.y;
+          if (src.text_shadow.blur !== undefined) out.ts_blur = src.text_shadow.blur;
+        }
+      }
+      const extra = this._extrasFor(src, key);
+      if (extra) out._extra = extra;
     }
     for (const f of (NODE_TYPES[out.type] || NODE_TYPES.text).fields) {
       if (f.type === 'checkbox' && src[f.k]) out[f.k] = true;
@@ -1402,6 +1499,21 @@ class TizenNotifierPanel extends HTMLElement {
     setSelect('level', data.level);
     setNum('duration', data.duration);
     setNum('width', data.w);
+    const rootExtra = {};
+    for (const [k, v] of Object.entries(data.root)) {
+      if (k === 'type' || k === 'children') continue;
+      rootExtra[k] = v;
+    }
+    const extra = {};
+    for (const [k, v] of Object.entries(data)) {
+      if (['duration', 'w', 'h', 'anchor', 'level', 'root'].includes(k)) continue;
+      extra[k] = v;
+    }
+    this._jsonMeta = {
+      height: data.h !== undefined && data.h !== null ? data.h : null,
+      root: rootExtra,
+      extra,
+    };
     const kids = Array.isArray(data.root.children) ? data.root.children : [];
     this._nodes = kids.map((child) => this._payloadToNode(child));
     this._mode = 'simple';
@@ -1595,6 +1707,7 @@ class TizenNotifierPanel extends HTMLElement {
   // Mirror of usage.md: turn the node editor state into a /notify node.
   _nodeToPayload(node) {
     const spec = NODE_TYPES[node.type] || NODE_TYPES.text;
+    const extra = node._extra && typeof node._extra === 'object' ? { ...node._extra } : {};
     const out = {};
     if (node.type === 'nui') {
       const cls = String(node.nui_class || '').trim() || 'TextLabel';
@@ -1615,19 +1728,43 @@ class TizenNotifierPanel extends HTMLElement {
       out.y = num(node.y, 0);
       out.w = w;
       out.h = h;
-      out.bg = String(node.bg ?? '').trim() || '#2a2a33';
+      const g1 = String(node.btn_grad1 ?? '').trim();
+      const g2 = String(node.btn_grad2 ?? '').trim();
+      if (g1 && g2) {
+        const gradient = { colors: [g1, g2] };
+        const angle = Number(node.btn_grad_angle);
+        if (String(node.btn_grad_angle ?? '').trim() !== '' && Number.isFinite(angle)) gradient.angle = angle;
+        out.gradient = gradient;
+      } else {
+        out.bg = String(node.bg ?? '').trim() || '#2a2a33';
+      }
       const radiusText = String(node.radius ?? '').trim();
       out.radius = radiusText !== '' && Number.isFinite(Number(radiusText))
         ? Number(radiusText)
         : Math.round(h / 2);
-      out.focus = { bg: String(node.focus_bg ?? '').trim() || '#2f7fd6' };
+      const focus = {};
+      const fg1 = String(node.focus_grad1 ?? '').trim();
+      const fg2 = String(node.focus_grad2 ?? '').trim();
+      if (fg1 && fg2) {
+        const grad = { colors: [fg1, fg2] };
+        const angle = Number(node.focus_grad_angle);
+        if (String(node.focus_grad_angle ?? '').trim() !== '' && Number.isFinite(angle)) grad.angle = angle;
+        focus.gradient = grad;
+      } else {
+        focus.bg = String(node.focus_bg ?? '').trim() || '#2f7fd6';
+      }
       const scaleText = String(node.focus_scale ?? '').trim();
-      if (scaleText !== '' && Number.isFinite(Number(scaleText))) out.focus.scale = Number(scaleText);
+      if (scaleText !== '' && Number.isFinite(Number(scaleText))) focus.scale = Number(scaleText);
+      const frText = String(node.focus_radius ?? '').trim();
+      if (frText !== '' && Number.isFinite(Number(frText))) focus.radius = Number(frText);
+      out.focus = focus;
       out.children = [{
         type: 'text', x: 0, y: 0, w, h, text: label,
         size: num(node.size, 28), color: String(node.color ?? '').trim() || '#ffffff',
         align: 'center', valign: 'center',
       }];
+      for (const [k, v] of Object.entries(extra)) if (!(k in out)) out[k] = v;
+      if (extra.bg !== undefined && out.gradient) out.bg = extra.bg;
       return out;
     }
     for (const key of ['x', 'y', 'w', 'h']) {
@@ -1670,6 +1807,43 @@ class TizenNotifierPanel extends HTMLElement {
         out.gradient = gradient;
         delete out.bg;
       }
+      const shadow = {};
+      const addNum = (dst, raw) => {
+        const txt = String(raw ?? '').trim();
+        if (txt !== '' && Number.isFinite(Number(txt))) shadow[dst] = Number(txt);
+      };
+      addNum('blur', node.shadow_blur);
+      addNum('x', node.shadow_x);
+      addNum('y', node.shadow_y);
+      addNum('spread', node.shadow_spread);
+      const sColor = String(node.shadow_color ?? '').trim();
+      if (sColor) shadow.color = sColor;
+      if (Object.keys(shadow).length) out.shadow = shadow;
+      const props = node._propsExtra && typeof node._propsExtra === 'object' ? { ...node._propsExtra } : {};
+      const bwTxt = String(node.border_width ?? '').trim();
+      if (bwTxt !== '' && Number.isFinite(Number(bwTxt)) && Number(bwTxt) > 0) {
+        props.BorderlineWidth = Number(bwTxt);
+        const bc = String(node.border_color ?? '').trim();
+        if (bc) props.BorderlineColor = bc;
+      }
+      if (Object.keys(props).length) out.props = props;
+    }
+    if (node.type === 'text') {
+      const owTxt = String(node.outline_width ?? '').trim();
+      if (owTxt !== '' && Number.isFinite(Number(owTxt))) {
+        const outline = { width: Number(owTxt) };
+        const oc = String(node.outline_color ?? '').trim();
+        if (oc) outline.color = oc;
+        out.outline = outline;
+      }
+      const ts = {};
+      for (const [dst, k] of [['x', 'ts_x'], ['y', 'ts_y'], ['blur', 'ts_blur']]) {
+        const txt = String(node[k] ?? '').trim();
+        if (txt !== '' && Number.isFinite(Number(txt))) ts[dst] = Number(txt);
+      }
+      const tsColor = String(node.ts_color ?? '').trim();
+      if (tsColor) ts.color = tsColor;
+      if (Object.keys(ts).length) out.text_shadow = ts;
     }
     if (node.type === 'image' && typeof out.src === 'string' && out.src) {
       out.src = this._imageUrlForPreview(out.src);
@@ -1685,7 +1859,12 @@ class TizenNotifierPanel extends HTMLElement {
     if (Array.isArray(node.children) && node.children.length) {
       out.children = node.children.map((child) => this._nodeToPayload(child));
     }
-    return out;
+    const merged = { ...extra };
+    for (const [k, v] of Object.entries(out)) merged[k] = v;
+    if (extra.props && typeof extra.props === 'object' && out.props && typeof out.props === 'object') {
+      merged.props = { ...extra.props, ...out.props };
+    }
+    return merged;
   }
 
   _estimateHeight(node) {
@@ -1721,22 +1900,28 @@ class TizenNotifierPanel extends HTMLElement {
       children.push(node);
       contentBottom = Math.max(contentBottom, num(node.y, 0) + this._estimateHeight(node));
     }
-    const height = Math.max(140, Math.ceil(contentBottom + 24));
-
-    return {
+    const meta = this._jsonMeta;
+    const height = meta && meta.height !== null && meta.height !== undefined
+      ? Math.max(140, Math.ceil(num(meta.height, 200)))
+      : Math.max(140, Math.ceil(contentBottom + 24));
+    const root = {
+      type: 'box',
+      bg: '#0d0d12f0',
+      radius: 28,
+      shadow: { blur: 30, y: 8, color: '#000000c0' },
+    };
+    if (meta && meta.root && typeof meta.root === 'object') Object.assign(root, meta.root);
+    root.children = children;
+    const payload = {
       duration: v.duration,
       w: width,
       h: height,
       anchor: v.anchor,
       level: v.level,
-      root: {
-        type: 'box',
-        bg: '#0d0d12f0',
-        radius: 28,
-        shadow: { blur: 30, y: 8, color: '#000000c0' },
-        children,
-      },
     };
+    if (meta && meta.extra && typeof meta.extra === 'object') Object.assign(payload, meta.extra);
+    payload.root = root;
+    return payload;
   }
 
   _simpleServiceData() {
